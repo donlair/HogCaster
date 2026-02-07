@@ -29,6 +29,19 @@ interface ResendConnectionRow {
   from_name: string | null;
 }
 
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function getSendBatchFlowControl() {
+  return {
+    concurrencyLimit: parsePositiveInt(process.env.INNGEST_SEND_BATCH_CONCURRENCY, 10),
+    throttleLimit: parsePositiveInt(process.env.INNGEST_SEND_BATCH_THROTTLE_LIMIT, 5),
+    throttlePeriod: process.env.INNGEST_SEND_BATCH_THROTTLE_PERIOD?.trim() || "1s"
+  };
+}
+
 export interface SendBatchDeps {
   db: SupabaseClient;
   appUrl: string;
@@ -305,18 +318,21 @@ function getSecretProvider(db: SupabaseClient): SecretProvider {
 }
 
 export const sendBatchFunction = inngest.createFunction(
-  {
-    id: "send-batch",
-    concurrency: {
-      limit: 20,
-      key: "event.data.broadcastId"
-    },
-    throttle: {
-      limit: 5,
-      period: "1s",
-      key: "event.data.broadcastId"
-    }
-  },
+  (() => {
+    const flow = getSendBatchFlowControl();
+    return {
+      id: "send-batch",
+      concurrency: {
+        limit: flow.concurrencyLimit,
+        key: "event.data.broadcastId"
+      },
+      throttle: {
+        limit: flow.throttleLimit,
+        period: flow.throttlePeriod,
+        key: "event.data.broadcastId"
+      }
+    };
+  })(),
   { event: "broadcast/send-batch" },
   async ({ event }) => {
     const db = createDbClient();
