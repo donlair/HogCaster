@@ -1,0 +1,29 @@
+{
+  "name": "hogcaster",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "test": "bunx vitest run",
+    "test:watch": "bunx vitest",
+    "test:coverage": "bunx vitest run --coverage",
+    "test:unit": "bunx vitest run src/",
+    "test:integration": "bunx vitest run __tests__/",
+    "test:e2e": "bunx vitest run e2e/"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "inngest": "^3.39.0",
+    "marked": "^15.0.7",
+    "resend": "^4.1.2",
+    "svix": "^1.59.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.1.15",
+    "msw": "^2.7.3",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}

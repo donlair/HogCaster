@@ -2,7 +2,7 @@
 
 A single-tenant email broadcast system that connects **PostHog cohorts** to **Resend** for targeted email delivery, with **Inngest** for reliable background job orchestration.
 
-> **Project status:** Specification phase. See `specs/` for architecture blueprints. No implementation code exists yet.
+> **Project status:** Early implementation phase. Core scaffolding and split database migrations are in place; feature modules are in progress.
 
 ## Architecture
 
@@ -48,3 +48,25 @@ All architecture decisions, module contracts, API conventions, and operational p
 ## Getting Started
 
 See [specs/ops/deployment.md](specs/ops/deployment.md) for local development setup, environment variables, and deployment instructions.
+
+## Database Migrations
+
+Migrations are split into ordered files under `supabase/migrations/`:
+
+1. `20260204000001_core_tables.sql`
+2. `20260204000002_secrets.sql`
+3. `20260204000003_constraints_indexes.sql`
+4. `20260204000004_functions_triggers.sql`
+5. `20260204000005_rls_policies.sql`
+
+Run locally with:
+
+```sh
+supabase db reset
+```
+
+Apply to remote with:
+
+```sh
+supabase db push
+```
