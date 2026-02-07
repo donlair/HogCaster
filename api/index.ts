@@ -1,5 +1,7 @@
+import { appHandler } from "../src/routes";
+
 export default {
-  async fetch(): Promise<Response> {
-    return new Response("Not implemented", { status: 501 });
+  async fetch(request: Request): Promise<Response> {
+    return appHandler(request);
   }
 };

@@ -1,0 +1,96 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { err, ok, type ModuleError, type Result } from "@/lib/result";
+import type { SecretDescriptor, SecretProvider } from "./types";
+
+function toError(code: string, message: string, context?: Record<string, unknown>): ModuleError {
+  return { code, message, context };
+}
+
+export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider {
+  return {
+    async upsertSecret({ name, value, description }): Promise<Result<SecretDescriptor, ModuleError>> {
+      const existingResult = await db
+        .from("app_secrets")
+        .select("id, vault_secret_id")
+        .eq("name", name)
+        .maybeSingle();
+
+      if (existingResult.error) {
+        return err(toError("DATABASE_ERROR", "Failed to query app_secrets", { error: existingResult.error.message }));
+      }
+
+      const existing = existingResult.data as { id: string; vault_secret_id: string | null } | null;
+      if (existing?.vault_secret_id) {
+        const update = await db.rpc("vault_update_secret", {
+          secret_id: existing.vault_secret_id,
+          new_secret: value
+        });
+
+        if (update.error) {
+          return err(toError("SECRET_WRITE_FAILED", "Failed to update vault secret", { error: update.error.message }));
+        }
+
+        return ok({ id: existing.id, provider: "supabase_vault", name });
+      }
+
+      const created = await db.rpc("vault_create_secret", {
+        secret: value,
+        name,
+        description: description ?? ""
+      });
+
+      if (created.error || !created.data) {
+        return err(toError("SECRET_WRITE_FAILED", "Failed to create vault secret", { error: created.error?.message }));
+      }
+
+      const vaultSecretId = String(created.data);
+
+      const upsert = await db.from("app_secrets").upsert(
+        {
+          name,
+          provider: "supabase_vault",
+          description: description ?? null,
+          vault_secret_id: vaultSecretId,
+          encrypted_ciphertext: null
+        },
+        { onConflict: "name" }
+      ).select("id").single();
+
+      if (upsert.error || !upsert.data) {
+        return err(toError("DATABASE_ERROR", "Failed to persist app_secrets record", { error: upsert.error?.message }));
+      }
+
+      return ok({ id: String((upsert.data as { id: string }).id), provider: "supabase_vault", name });
+    },
+
+    async readSecret(secretId: string): Promise<Result<string, ModuleError>> {
+      const record = await db
+        .from("app_secrets")
+        .select("vault_secret_id")
+        .eq("id", secretId)
+        .single();
+
+      if (record.error || !record.data) {
+        return err(toError("NOT_FOUND", "Secret record not found", { secretId }));
+      }
+
+      const vaultSecretId = (record.data as { vault_secret_id: string | null }).vault_secret_id;
+      if (!vaultSecretId) {
+        return err(toError("NOT_FOUND", "Vault secret pointer missing", { secretId }));
+      }
+
+      const secret = await db.rpc("vault_read_secret", { secret_id: vaultSecretId });
+      if (secret.error || !secret.data) {
+        return err(toError("SECRET_READ_FAILED", "Failed to read vault secret", { error: secret.error?.message }));
+      }
+
+      const row = Array.isArray(secret.data) ? secret.data[0] : secret.data;
+      const value = (row as { decrypted_secret?: string } | null)?.decrypted_secret;
+      if (!value) {
+        return err(toError("NOT_FOUND", "Decrypted secret missing", { secretId }));
+      }
+
+      return ok(value);
+    }
+  };
+}

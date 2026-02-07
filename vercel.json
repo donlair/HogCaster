@@ -1,0 +1,12 @@
+{
+  "routes": [
+    {
+      "src": "/api/inngest",
+      "dest": "/api/inngest.ts"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.ts"
+    }
+  ]
+}
