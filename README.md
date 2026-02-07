@@ -2,7 +2,7 @@
 
 A single-tenant email broadcast system that connects **PostHog cohorts** to **Resend** for targeted email delivery, with **Inngest** for reliable background job orchestration.
 
-> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline are implemented with full error-path hardening. Broadcast sends are preflight-gated and use Inngest orchestrator/worker functions with `RetryAfterError`/`NonRetriableError` classification, `onFailure` dead-letter handling, and bulk RPC updates. Integration test suite covers 10 scenarios (happy-path + error/edge cases). Remaining work is staging validation, 1M+ soak profiling, and operational runbook drills.
+> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline are implemented with full error-path hardening. Broadcast sends are preflight-gated and use Inngest orchestrator/worker functions with `RetryAfterError`/`NonRetriableError` classification, `onFailure` dead-letter handling, and bulk RPC updates. Integration test suite covers 10 scenarios (happy-path + error/edge cases). Operational runbooks and staging pass gate definitions are documented. Remaining work is staging validation, 1M+ soak profiling, and operational drills.
 
 ## Architecture
 
@@ -36,7 +36,7 @@ hogcaster/
 ├── specs/          Architecture specifications
 ├── research/       API research documents
 ├── references/     Reference materials
-├── scripts/        Development and utility scripts
+├── scripts/        Development, utility, and staging gate scripts
 ├── __tests__/      Integration tests
 └── e2e/            End-to-end tests
 ```
@@ -106,6 +106,8 @@ The Inngest dev server syncs functions from:
   - Integration test suite: 10 tests covering happy-path + error/edge cases (`__tests__/integration/send-pipeline.test.ts`)
 - Webhooks, unsubscribe flow, retention purge function
 - HTMX-backed page routes for auth/setup/settings/broadcasts/subscriptions
+- Operational runbooks for secret outage, rotation, stuck broadcasts, webhook abuse
+- Staging pass gate definitions with automated gate runner script
 
 ## Database Migrations
 
@@ -197,3 +199,15 @@ Detailed calibration report:
 - [Send-Batch Load Calibration](docs/load-calibration.md)
 - [Staging Readiness Checklist](docs/staging-readiness.md)
 - [Staging Readiness Report (2026-02-07)](docs/staging-readiness-report-2026-02-07.md)
+- [Staging Pass Gates](docs/staging-pass-gates.md)
+- [Operational Runbooks](docs/operational-runbooks.md)
+
+### Staging Gate Runner
+
+Run all automated staging gates (unit tests, 3x E2E, load profile) sequentially:
+
+```sh
+./scripts/staging-gates.sh
+```
+
+See [Staging Pass Gates](docs/staging-pass-gates.md) for pass criteria and failure protocol.

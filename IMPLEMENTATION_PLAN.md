@@ -31,10 +31,14 @@ Recently completed:
     `onFailure` handler marks processing→failed and finalizes, invalid-email skipping,
     mixed success (partial batch failure with pending revert)
 
-In progress / remaining for production readiness:
-- Staging e2e integration runs with repeatable pass gates
+Recently documented:
+- Operational runbooks (`docs/operational-runbooks.md`): secret outage/fallback, rotation, stuck broadcast recovery, webhook abuse
+- Staging pass gate definitions (`docs/staging-pass-gates.md`): automated gate runner, go/no-go matrix, failure protocol
+
+Remaining for production readiness:
+- Staging e2e integration runs against pass gates
 - 1M+ load/soak tests and contention profiling in staging
-- Operational runbooks and failure drills
+- Operational drill execution (tabletop walkthroughs of runbooks)
 
 ---
 
@@ -356,13 +360,14 @@ In progress / remaining for production readiness:
   - acceptable DB contention and latency
 - **Test:** `load-send.test.ts` (or scripted load profile)
 
-### 8.3 — Operational Runbooks
-- Create runbooks:
+### 8.3 — Operational Runbooks ✓
+- **Done:** `docs/operational-runbooks.md` with 4 runbooks:
   - secret backend outage and fallback activation
   - secret rotation procedure
   - stuck broadcast recovery and run resume
   - webhook replay/abuse response
-- **Test:** tabletop verification checklist
+- **Done:** `docs/staging-pass-gates.md` with automated gate runner (`scripts/staging-gates.sh`)
+- **Remaining:** tabletop drill execution
 
 ---
 

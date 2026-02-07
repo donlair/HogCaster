@@ -13,7 +13,7 @@ As of **February 7, 2026**.
 | 5. Send Pipeline (1M+ Ready) | Done (Core) | Streaming orchestrator, claim-based worker, retry hardening (RetryAfterError, NonRetriableError, onFailure), bulk RPC, and 10-test integration suite complete. |
 | 6. Tracking, Webhooks, Retention | Done (Core) | Webhook processor, event forwarding, unsubscribe flow, and retention purge function implemented. |
 | 7. UI (HTMX) | Done (Scaffold) | Core pages/routes exist; functional coverage is present, but UX polish remains optional. |
-| 8. Integration, Scale, Readiness | In Progress | Local E2E and DB load profiling are in place; staging e2e, soak validation, and runbook drills remain. |
+| 8. Integration, Scale, Readiness | In Progress | Local E2E, DB load profiling, operational runbooks, and staging pass gates are in place; staging e2e runs, soak validation, and drill execution remain. |
 
 ## What Is Working Now
 
@@ -42,11 +42,7 @@ As of **February 7, 2026**.
 
 1. Staging end-to-end integration flow with real local-equivalent dependencies and repeatable pass criteria.
 2. 1M+ soak validation and contention profiling for queue claims and DB hotspots in staging.
-3. Operational runbooks and drills:
-   - secret backend outage/fallback
-   - secret rotation
-   - stuck broadcast recovery
-   - webhook abuse/replay response
+3. Operational drill execution (runbooks are documented in `docs/operational-runbooks.md`; tabletop walkthroughs remain).
 
 ## References
 
@@ -55,3 +51,4 @@ As of **February 7, 2026**.
 - `/Users/donlair/Projects/email/__tests__/integration/send-pipeline.test.ts`
 - `/Users/donlair/Projects/email/docs/staging-readiness-report-2026-02-07.md`
 - `/Users/donlair/Projects/email/docs/operational-runbooks.md`
+- `/Users/donlair/Projects/email/docs/staging-pass-gates.md`
