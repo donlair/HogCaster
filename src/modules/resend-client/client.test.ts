@@ -46,7 +46,7 @@ describe("resend client", () => {
   it("maps 429 to RATE_LIMITED", async () => {
     server.use(
       http.post("https://api.resend.com/emails/batch", () => {
-        return HttpResponse.json({ message: "Too many requests" }, { status: 429 });
+        return HttpResponse.json({ message: "Too many requests" }, { status: 429, headers: { "retry-after": "2" } });
       })
     );
 
@@ -64,6 +64,34 @@ describe("resend client", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe("RATE_LIMITED");
+      expect(result.error.context?.retryAfter).toBe(2);
+    }
+  });
+
+  it("maps idempotency provider errors", async () => {
+    server.use(
+      http.post("https://api.resend.com/emails/batch", () => {
+        return HttpResponse.json(
+          { name: "invalid_idempotency_key", message: "Invalid key" },
+          { status: 400 }
+        );
+      })
+    );
+
+    const result = await client.sendBatch({
+      emails: [
+        {
+          from: "sender@example.com",
+          to: "user@example.com",
+          subject: "Hello",
+          html: "<p>Hi</p>"
+        }
+      ]
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("IDEMPOTENCY_KEY_INVALID");
     }
   });
 });

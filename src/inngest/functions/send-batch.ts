@@ -4,6 +4,7 @@ import { inngest } from "@/inngest/client";
 import { renderEmail } from "@/modules/email-renderer";
 import { createResendClient } from "@/modules/resend-client";
 import { createSecretProvider, type SecretProvider } from "@/modules/secrets";
+import type { ModuleError } from "@/lib/result";
 
 interface BroadcastRow {
   id: string;
@@ -36,7 +37,15 @@ export interface SendBatchDeps {
 
 export interface SendBatchOptions {
   broadcastId: string;
+  batchIndex?: number;
+  runKey?: string;
   claimLimit?: number;
+}
+
+function buildBatchIdempotencyKey(options: SendBatchOptions): string {
+  const batchIndex = options.batchIndex ?? 0;
+  const runKey = options.runKey ?? "default";
+  return `${options.broadcastId}:run:${runKey}:batch:${batchIndex}`;
 }
 
 async function getBroadcast(db: SupabaseClient, broadcastId: string): Promise<BroadcastRow> {
@@ -108,6 +117,41 @@ async function finalizeBroadcastIfDone(db: SupabaseClient, broadcastId: string):
       throw new Error(`Failed to finalize broadcast: ${result.error.message}`);
     }
   }
+}
+
+async function updateClaimedRows(
+  db: SupabaseClient,
+  claimed: SendRow[],
+  patch: Record<string, unknown>
+): Promise<void> {
+  const result = await db
+    .from("broadcast_sends")
+    .update(patch)
+    .in(
+      "id",
+      claimed.map((row) => row.id)
+    );
+
+  if (result.error) {
+    throw new Error(`Failed to update claimed sends: ${result.error.message}`);
+  }
+}
+
+function isRetryableResendError(error: ModuleError): boolean {
+  if (error.code === "RATE_LIMITED" || error.code === "NETWORK_ERROR") {
+    return true;
+  }
+
+  if (error.code === "CONCURRENT_IDEMPOTENT_REQUEST") {
+    return true;
+  }
+
+  if (error.code === "RESEND_HTTP_ERROR") {
+    const status = typeof error.context?.status === "number" ? error.context.status : null;
+    return status !== null && status >= 500;
+  }
+
+  return false;
 }
 
 function renderSendInput(
@@ -185,25 +229,26 @@ export async function processBroadcastBatch(
 
   const sendResult = await resendClient.sendBatch({
     emails,
-    idempotencyKey: `${options.broadcastId}:${Date.now()}`
+    idempotencyKey: buildBatchIdempotencyKey(options)
   });
 
   if (!sendResult.ok) {
-    const failedUpdate = await deps.db
-      .from("broadcast_sends")
-      .update({
-        status: "failed",
-        failed_at: new Date().toISOString(),
+    if (isRetryableResendError(sendResult.error)) {
+      await updateClaimedRows(deps.db, claimed, {
+        status: "pending",
+        claimed_at: null,
         error: sendResult.error.message
-      })
-      .in(
-        "id",
-        claimed.map((row) => row.id)
-      );
-    if (failedUpdate.error) {
-      throw new Error(`Failed to mark claimed sends as failed: ${failedUpdate.error.message}`);
+      });
+      throw new Error(`Resend batch transient failure: ${sendResult.error.message}`);
     }
-    throw new Error(`Resend batch failed: ${sendResult.error.message}`);
+
+    await updateClaimedRows(deps.db, claimed, {
+      status: "failed",
+      failed_at: new Date().toISOString(),
+      error: sendResult.error.message
+    });
+    await finalizeBroadcastIfDone(deps.db, options.broadcastId);
+    return { ok: true, broadcastId: options.broadcastId, claimed: claimed.length, sent: 0 };
   }
 
   const now = new Date().toISOString();
@@ -260,7 +305,18 @@ function getSecretProvider(db: SupabaseClient): SecretProvider {
 }
 
 export const sendBatchFunction = inngest.createFunction(
-  { id: "send-batch" },
+  {
+    id: "send-batch",
+    concurrency: {
+      limit: 20,
+      key: "event.data.broadcastId"
+    },
+    throttle: {
+      limit: 5,
+      period: "1s",
+      key: "event.data.broadcastId"
+    }
+  },
   { event: "broadcast/send-batch" },
   async ({ event }) => {
     const db = createDbClient();
@@ -273,8 +329,11 @@ export const sendBatchFunction = inngest.createFunction(
         appUrl,
         loadResendConnection: () => loadResendConnection(db, secretProvider)
       },
-      { broadcastId: event.data.broadcastId }
+      {
+        broadcastId: event.data.broadcastId,
+        batchIndex: event.data.batchIndex,
+        runKey: event.data.runKey
+      }
     );
   }
 );
-

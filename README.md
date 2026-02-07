@@ -49,12 +49,22 @@ All architecture decisions, module contracts, API conventions, and operational p
 
 See [specs/ops/deployment.md](specs/ops/deployment.md) for local development setup, environment variables, and deployment instructions.
 
+### Rate Limiting Backend (Upstash)
+
+Set these env vars to use durable Upstash-backed API rate limiting:
+
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
+
+If they are unset, the app falls back to in-memory rate limiting.
+
 ### Daily Development Commands
 
 ```sh
 bun install
 bun run lint
 bun run test
+bun run test:e2e
 ```
 
 ### Local Development with Inngest
@@ -117,3 +127,47 @@ bun run lint
 bun run lint:fix
 bun run format
 ```
+
+## Resend E2E Testing (Playwright)
+
+This repo includes a Playwright E2E smoke test at `e2e/resend.e2e.spec.ts` for real Resend API validation.
+
+Environment variables:
+
+- `RESEND_E2E_API_KEY`: Resend API key for test mode
+- `RESEND_E2E_FROM`: verified sender (for test mode)
+- `RESEND_E2E_TO`: recipient test address (defaults to `delivered@resend.dev`)
+- `E2E_APP_EMAIL`: app admin email for login-based API E2E
+- `E2E_APP_PASSWORD`: app admin password for login-based API E2E
+- `E2E_BROADCAST_ID`: existing broadcast to run preflight/send checks against
+- `E2E_WEBHOOK_SECRET`: Svix secret for webhook E2E (must match app `RESEND_WEBHOOK_SECRET`)
+- `E2E_RESEND_EMAIL_ID`: optional `resend_email_id` to target during webhook E2E
+
+Commands:
+
+```sh
+bun run test:e2e:install
+bun run test:e2e
+bun run test:e2e:ci
+```
+
+Reference docs:
+
+- [Resend: End-to-End testing with Playwright](https://resend.com/docs/knowledge-base/end-to-end-testing-with-playwright)
+- [Resend: What email addresses to use for testing](https://resend.com/docs/knowledge-base/what-email-addresses-to-use-for-testing)
+- [Project E2E Runbook](docs/e2e.md)
+
+## Load Calibration
+
+Run the send-batch load harness:
+
+```sh
+bun run test:load
+```
+
+Optional env overrides:
+
+- `LOAD_TOTAL_SENDS` (default `50000`)
+- `LOAD_WORKERS` (default `10`)
+- `LOAD_CLAIM_LIMIT` (default `100`, max `100`)
+- `LOAD_FAILURE_RATE` (default `0`, range `0..1`)

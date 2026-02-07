@@ -319,7 +319,14 @@ function getSecretProvider(db: SupabaseClient): SecretProvider {
 }
 
 export const sendBroadcastFunction = inngest.createFunction(
-  { id: "send-broadcast" },
+  {
+    id: "send-broadcast",
+    idempotency: "event.data.broadcastId",
+    concurrency: {
+      limit: 1,
+      key: "event.data.broadcastId"
+    }
+  },
   { event: "broadcast/send" },
   async ({ event }) => {
     const db = createDbClient();
@@ -343,4 +350,3 @@ export const sendBroadcastFunction = inngest.createFunction(
     );
   }
 );
-

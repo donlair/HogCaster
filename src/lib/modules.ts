@@ -1,7 +1,7 @@
 import { createAuthClient } from "@/lib/auth-client";
 import { createDbClient } from "@/lib/db";
 import { inngest } from "@/inngest/client";
-import type { PostHogClient } from "@/modules/posthog-client";
+import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
 import { createBroadcastManager } from "@/modules/broadcast-manager";
 import { createWebhookProcessor } from "@/modules/webhook-processor";
 import { createUnsubscribeHandler } from "@/modules/unsubscribe-handler";
@@ -28,21 +28,46 @@ export interface AppModules {
 
 let cachedModules: AppModules | undefined;
 
-export function getModules(): AppModules {
-  if (cachedModules) {
-    return cachedModules;
+async function loadPosthogClient(
+  db: ReturnType<typeof createDbClient>,
+  secretProvider: ReturnType<typeof createSecretProvider>
+): Promise<PostHogClient | null> {
+  const result = await db
+    .from("posthog_connections")
+    .select("instance_url,project_id,api_key_secret_id,project_api_key_secret_id")
+    .eq("singleton", true)
+    .maybeSingle();
+
+  if (result.error || !result.data) {
+    return null;
   }
 
-  const db = createDbClient();
-  const authClient = createAuthClient();
-  const preferred = process.env.SECRET_PROVIDER === "encrypted_db" ? "encrypted_db" : "supabase_vault";
-  const secretProvider = createSecretProvider(db, {
-    preferred,
-    encryptionKeyBase64: process.env.SECRET_ENCRYPTION_KEY
-  });
-  const subscriptionManager = createSubscriptionManager(db);
+  const row = result.data as {
+    instance_url: string;
+    project_id: string;
+    api_key_secret_id: string;
+    project_api_key_secret_id: string;
+  };
 
-  const unavailablePosthogClient: PostHogClient = {
+  const [apiKey, projectApiKey] = await Promise.all([
+    secretProvider.readSecret(row.api_key_secret_id),
+    secretProvider.readSecret(row.project_api_key_secret_id)
+  ]);
+
+  if (!apiKey.ok || !projectApiKey.ok) {
+    return null;
+  }
+
+  return createPostHogClient({
+    instanceUrl: row.instance_url,
+    projectId: row.project_id,
+    apiKey: apiKey.value,
+    projectApiKey: projectApiKey.value
+  });
+}
+
+function createNotConnectedPosthogClient(): PostHogClient {
+  return {
     async validateConnection() {
       return { ok: false, error: { code: "NOT_CONNECTED", message: "PostHog not connected" } };
     },
@@ -59,8 +84,65 @@ export function getModules(): AppModules {
       yield { ok: false, error: { code: "NOT_CONNECTED", message: "PostHog not connected" } };
     }
   };
+}
 
-  const posthogClient: PostHogClient = unavailablePosthogClient;
+function createLazyPosthogClient(
+  db: ReturnType<typeof createDbClient>,
+  secretProvider: ReturnType<typeof createSecretProvider>
+): PostHogClient {
+  const notConnected = createNotConnectedPosthogClient();
+  let resolved: PostHogClient | null | undefined;
+
+  const getClient = async (): Promise<PostHogClient> => {
+    if (resolved) {
+      return resolved;
+    }
+
+    const client = await loadPosthogClient(db, secretProvider);
+    resolved = client ?? null;
+    return resolved ?? notConnected;
+  };
+
+  return {
+    async validateConnection(input) {
+      const client = await getClient();
+      return client.validateConnection(input);
+    },
+    async listCohorts() {
+      const client = await getClient();
+      return client.listCohorts();
+    },
+    async getCohort(cohortId) {
+      const client = await getClient();
+      return client.getCohort(cohortId);
+    },
+    async getCohortMembers(cohortId, page) {
+      const client = await getClient();
+      return client.getCohortMembers(cohortId, page);
+    },
+    async *getAllCohortMembers(cohortId) {
+      const client = await getClient();
+      for await (const entry of client.getAllCohortMembers(cohortId)) {
+        yield entry;
+      }
+    }
+  };
+}
+
+export function getModules(): AppModules {
+  if (cachedModules) {
+    return cachedModules;
+  }
+
+  const db = createDbClient();
+  const authClient = createAuthClient();
+  const preferred = process.env.SECRET_PROVIDER === "encrypted_db" ? "encrypted_db" : "supabase_vault";
+  const secretProvider = createSecretProvider(db, {
+    preferred,
+    encryptionKeyBase64: process.env.SECRET_ENCRYPTION_KEY
+  });
+  const subscriptionManager = createSubscriptionManager(db);
+  const posthogClient = createLazyPosthogClient(db, secretProvider);
   const webhookProcessor = createWebhookProcessor({
     db,
     subscriptionManager,
