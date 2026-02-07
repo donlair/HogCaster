@@ -188,7 +188,10 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       const distinctId = hasPosthogDistinctId(byEmail.data)
         ? byEmail.data.posthog_distinct_id ?? normalized
         : normalized;
-      await db.from("soft_bounces").insert({ posthog_distinct_id: distinctId, bounced_at: new Date().toISOString() });
+      const insertResult = await db.from("soft_bounces").insert({ posthog_distinct_id: distinctId, bounced_at: new Date().toISOString() });
+      if (insertResult.error) {
+        console.warn("Failed to insert soft_bounce record", { email: normalized, error: insertResult.error.message });
+      }
 
       const countResult = await db
         .from("soft_bounces")
@@ -210,10 +213,13 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
           return err(toError("DATABASE_ERROR", "Failed to promote soft bounce", { error: update.error.message }));
         }
       } else {
-        await db
+        const softUpdate = await db
           .from("subscriptions")
           .update({ status: "soft_bounced", soft_bounced_at: new Date().toISOString() })
           .eq("email", normalized);
+        if (softUpdate.error) {
+          console.warn("Failed to update subscription to soft_bounced", { email: normalized, error: softUpdate.error.message });
+        }
       }
 
       return ok(undefined);

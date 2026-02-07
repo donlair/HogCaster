@@ -391,7 +391,10 @@ export const sendBatchFunction = inngest.createFunction(
   async ({ event }) => {
     const db = createDbClient();
     const secretProvider = getSecretProvider(db);
-    const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+    const appUrl = process.env.APP_URL;
+    if (!appUrl) {
+      throw new NonRetriableError("APP_URL environment variable is required — unsubscribe links cannot be generated without it");
+    }
 
     return processBroadcastBatch(
       {

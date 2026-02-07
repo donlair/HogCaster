@@ -60,7 +60,8 @@ export function createPostHogClient(connection: PostHogConnectionInput): PostHog
       const url = new URL(next);
       const page = Number(url.searchParams.get("page") ?? "");
       return Number.isFinite(page) ? page : null;
-    } catch {
+    } catch (error) {
+      console.warn("Failed to parse PostHog pagination URL", { next, error: String(error) });
       return null;
     }
   }

@@ -63,7 +63,8 @@ export function createResendClient(connection: ResendConnectionInput): ResendCli
         let body: ResendErrorBody = {};
         try {
           body = (await response.json()) as ResendErrorBody;
-        } catch {
+        } catch (parseError) {
+          console.warn("Failed to parse Resend error response body", { status: response.status, path, error: String(parseError) });
           body = {};
         }
 

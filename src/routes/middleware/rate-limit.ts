@@ -105,7 +105,8 @@ class FallbackRateLimitStore implements RateLimitStore {
   async consume(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
     try {
       return await this.primary.consume(key, limit, windowMs);
-    } catch {
+    } catch (error) {
+      console.warn("Primary rate limit store failed, falling back to in-memory store", { key, error: String(error) });
       return this.fallback.consume(key, limit, windowMs);
     }
   }
