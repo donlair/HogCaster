@@ -31,7 +31,12 @@ Recently completed:
     `onFailure` handler marks processing→failed and finalizes, invalid-email skipping,
     mixed success (partial batch failure with pending revert)
 
-Recently documented:
+Recently completed (hardening):
+- Silent catch blocks replaced with `console.warn` logging across posthog-client, resend-client, subscription-manager, and rate-limit fallback
+- `APP_URL` environment variable is now required in send-batch (no silent localhost fallback — prevents broken unsubscribe links)
+- Secret provider unit tests added (`encrypted-db-provider.test.ts`, `vault-provider.test.ts`)
+
+Previously documented:
 - Operational runbooks (`docs/operational-runbooks.md`): secret outage/fallback, rotation, stuck broadcast recovery, webhook abuse
 - Staging pass gate definitions (`docs/staging-pass-gates.md`): automated gate runner, go/no-go matrix, failure protocol
 
@@ -133,7 +138,7 @@ Remaining for production readiness:
   - provider health checks + metadata persistence
 - Store provider metadata for each secret (supports rotation/migration)
 - Add secret rotation and migration utility command
-- **Test:** `secrets-provider.test.ts`
+- **Test:** `secrets-provider.test.ts`, `encrypted-db-provider.test.ts`, `vault-provider.test.ts`
 
 ### 2.2 — PostHog Connection CRUD
 - Create `src/modules/posthog-client/`:

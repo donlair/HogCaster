@@ -10,7 +10,7 @@ As of **February 7, 2026**.
 | 2. Secrets + Connection Management | Done | Secret provider abstraction (Vault + encrypted DB fallback), PostHog/Resend connection handlers implemented. |
 | 3. Audiences & Subscriptions | Done | Subscription manager and cohort routes implemented with tests. |
 | 4. Compose, Validation, Compliance Gates | Done | Email renderer, broadcast CRUD/stats/preview, compliance preflight route and send gating in place. |
-| 5. Send Pipeline (1M+ Ready) | Done (Core) | Streaming orchestrator, claim-based worker, retry hardening (RetryAfterError, NonRetriableError, onFailure), bulk RPC, and 10-test integration suite complete. |
+| 5. Send Pipeline (1M+ Ready) | Done (Core) | Streaming orchestrator, claim-based worker, retry hardening (RetryAfterError, NonRetriableError, onFailure), bulk RPC, 10-test integration suite, and APP_URL validation complete. |
 | 6. Tracking, Webhooks, Retention | Done (Core) | Webhook processor, event forwarding, unsubscribe flow, and retention purge function implemented. |
 | 7. UI (HTMX) | Done (Scaffold) | Core pages/routes exist; functional coverage is present, but UX polish remains optional. |
 | 8. Integration, Scale, Readiness | In Progress | Local E2E, DB load profiling, operational runbooks, and staging pass gates are in place; staging e2e runs, soak validation, and drill execution remain. |
@@ -37,6 +37,9 @@ As of **February 7, 2026**.
   happy paths, error classification, status rollback, finalization under failure
 - Playwright E2E suite passes locally against running app + configured secrets
 - DB-backed send-batch load profiler (`bun run test:load:db`)
+- Diagnostic logging in all error catch paths (no more silent failures)
+- `APP_URL` required at runtime — prevents broken unsubscribe links in production
+- Secret provider unit tests (Vault + encrypted DB fallback)
 
 ## Remaining for Production Readiness
 
