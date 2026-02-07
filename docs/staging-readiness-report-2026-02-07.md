@@ -67,10 +67,14 @@ Gate result: `TODO`
 
 | Gate | Status | Evidence |
 |---|---|---|
-| Retryable provider failures requeue to `pending` | TODO | |
-| Non-retryable provider failures mark `failed` | TODO | |
-| No stuck `processing` rows after completion | TODO | |
-| Broadcast status transitions consistent | TODO | |
+| Retryable provider failures requeue to `pending` | PASS | `send-pipeline.test.ts` "mixed success: partial Resend failure" |
+| Rate-limited (429) throws `RetryAfterError` with correct delay | PASS | `send-pipeline.test.ts` "rate limit (429) reverts sends to pending" |
+| Idempotency errors throw `NonRetriableError`, mark rows `failed` | PASS | `send-pipeline.test.ts` "non-retryable idempotency error marks sends failed" |
+| Missing broadcast throws `NonRetriableError` | TODO | |
+| `onFailure` handler marks stuck `processing` rows `failed` | PASS | `send-pipeline.test.ts` "onFailure handler marks processing rows failed and finalizes" |
+| No stuck `processing` rows after completion | PASS | `send-pipeline.test.ts` onFailure + finalization timing tests |
+| Broadcast status transitions consistent (finalize after failure) | PASS | `send-pipeline.test.ts` finalization timing, onFailure, idempotency error tests |
+| `retries: 3` confirmed in Inngest dashboard | TODO | |
 
 ## 5) Operational Drill Gates
 

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { NonRetriableError, RetryAfterError } from "inngest";
 import { createDbClient } from "@/lib/db";
 import { inngest } from "@/inngest/client";
 import { renderEmail } from "@/modules/email-renderer";
@@ -69,7 +70,7 @@ async function getBroadcast(db: SupabaseClient, broadcastId: string): Promise<Br
     .single();
 
   if (result.error || !result.data) {
-    throw new Error("Broadcast not found");
+    throw new NonRetriableError("Broadcast not found");
   }
 
   return result.data as BroadcastRow;
@@ -202,6 +203,28 @@ function renderSendInput(
   };
 }
 
+export async function handleSendBatchFailure(
+  db: SupabaseClient,
+  broadcastId: string,
+  errorMessage: string
+): Promise<void> {
+  const result = await db
+    .from("broadcast_sends")
+    .update({
+      status: "failed",
+      failed_at: new Date().toISOString(),
+      error: errorMessage
+    })
+    .eq("broadcast_id", broadcastId)
+    .eq("status", "processing");
+
+  if (result.error) {
+    throw new Error(`Failed to mark processing sends as failed: ${result.error.message}`);
+  }
+
+  await finalizeBroadcastIfDone(db, broadcastId);
+}
+
 export async function processBroadcastBatch(
   deps: SendBatchDeps,
   options: SendBatchOptions
@@ -246,6 +269,33 @@ export async function processBroadcastBatch(
   });
 
   if (!sendResult.ok) {
+    const errorCode = sendResult.error.code;
+
+    if (errorCode === "RATE_LIMITED") {
+      await updateClaimedRows(deps.db, claimed, {
+        status: "pending",
+        claimed_at: null,
+        error: sendResult.error.message
+      });
+      const retryAfterSec = typeof sendResult.error.context?.retryAfter === "number"
+        ? sendResult.error.context.retryAfter
+        : 60;
+      throw new RetryAfterError(
+        `Rate limited by Resend: ${sendResult.error.message}`,
+        `${retryAfterSec}s`
+      );
+    }
+
+    if (errorCode === "IDEMPOTENCY_KEY_INVALID" || errorCode === "IDEMPOTENT_REQUEST_MISMATCH") {
+      await updateClaimedRows(deps.db, claimed, {
+        status: "failed",
+        failed_at: new Date().toISOString(),
+        error: sendResult.error.message
+      });
+      await finalizeBroadcastIfDone(deps.db, options.broadcastId);
+      throw new NonRetriableError(`Resend idempotency error: ${sendResult.error.message}`);
+    }
+
     if (isRetryableResendError(sendResult.error)) {
       await updateClaimedRows(deps.db, claimed, {
         status: "pending",
@@ -266,19 +316,16 @@ export async function processBroadcastBatch(
 
   const now = new Date().toISOString();
   const ids = sendResult.value.data;
-  for (let i = 0; i < claimed.length; i += 1) {
-    const update = await deps.db
-      .from("broadcast_sends")
-      .update({
-        status: "sent",
-        sent_at: now,
-        resend_email_id: ids[i]?.id ?? null,
-        error: null
-      })
-      .eq("id", claimed[i]?.id ?? "");
-    if (update.error) {
-      throw new Error(`Failed to update send status: ${update.error.message}`);
-    }
+  const sendUpdates = claimed.map((send, i) => ({
+    id: send.id,
+    resend_email_id: ids[i]?.id ?? null
+  }));
+  const rpcResult = await deps.db.rpc("update_sent_broadcast_sends", {
+    p_sends: sendUpdates,
+    p_sent_at: now
+  });
+  if (rpcResult.error) {
+    throw new Error(`Failed to update send statuses: ${rpcResult.error.message}`);
   }
 
   await finalizeBroadcastIfDone(deps.db, options.broadcastId);
@@ -322,6 +369,7 @@ export const sendBatchFunction = inngest.createFunction(
     const flow = getSendBatchFlowControl();
     return {
       id: "send-batch",
+      retries: 3,
       concurrency: {
         limit: flow.concurrencyLimit,
         key: "event.data.broadcastId"
@@ -330,6 +378,12 @@ export const sendBatchFunction = inngest.createFunction(
         limit: flow.throttleLimit,
         period: flow.throttlePeriod,
         key: "event.data.broadcastId"
+      },
+      onFailure: async ({ event }: { event: { data: { event: { data: { broadcastId: string } }; error: { message: string } } } }) => {
+        const broadcastId = event.data.event.data.broadcastId;
+        const errorMessage = event.data.error.message;
+        const db = createDbClient();
+        await handleSendBatchFailure(db, broadcastId, errorMessage);
       }
     };
   })(),

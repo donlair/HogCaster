@@ -2,7 +2,7 @@
 
 A single-tenant email broadcast system that connects **PostHog cohorts** to **Resend** for targeted email delivery, with **Inngest** for reliable background job orchestration.
 
-> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline foundation are implemented. Broadcast sends are preflight-gated and use Inngest orchestrator/worker functions, with Upstash-backed rate limiting and local E2E coverage in place. Remaining work is staging validation, 1M+ soak profiling, and operational runbook drills.
+> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline are implemented with full error-path hardening. Broadcast sends are preflight-gated and use Inngest orchestrator/worker functions with `RetryAfterError`/`NonRetriableError` classification, `onFailure` dead-letter handling, and bulk RPC updates. Integration test suite covers 10 scenarios (happy-path + error/edge cases). Remaining work is staging validation, 1M+ soak profiling, and operational runbook drills.
 
 ## Architecture
 
@@ -100,9 +100,10 @@ The Inngest dev server syncs functions from:
 - Connections management for PostHog and Resend
 - Subscriptions + cohorts APIs
 - Broadcast CRUD, preview, stats, compliance preflight, send trigger
-- Inngest send pipeline foundations:
+- Inngest send pipeline (hardened):
   - `send-broadcast` streaming orchestrator with run checkpoints
-  - `send-batch` claim-based worker using `claim_pending_broadcast_sends`
+  - `send-batch` claim-based worker with `RetryAfterError`/`NonRetriableError` classification, `onFailure` dead-letter handler, bulk `update_sent_broadcast_sends` RPC
+  - Integration test suite: 10 tests covering happy-path + error/edge cases (`__tests__/integration/send-pipeline.test.ts`)
 - Webhooks, unsubscribe flow, retention purge function
 - HTMX-backed page routes for auth/setup/settings/broadcasts/subscriptions
 
@@ -115,6 +116,7 @@ Migrations are split into ordered files under `supabase/migrations/`:
 3. `20260204000003_constraints_indexes.sql`
 4. `20260204000004_functions_triggers.sql`
 5. `20260204000005_rls_policies.sql`
+6. `20260207000001_update_sent_broadcast_sends.sql`
 
 Run locally with:
 

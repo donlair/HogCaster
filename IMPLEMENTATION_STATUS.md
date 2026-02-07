@@ -10,7 +10,7 @@ As of **February 7, 2026**.
 | 2. Secrets + Connection Management | Done | Secret provider abstraction (Vault + encrypted DB fallback), PostHog/Resend connection handlers implemented. |
 | 3. Audiences & Subscriptions | Done | Subscription manager and cohort routes implemented with tests. |
 | 4. Compose, Validation, Compliance Gates | Done | Email renderer, broadcast CRUD/stats/preview, compliance preflight route and send gating in place. |
-| 5. Send Pipeline (1M+ Ready) | In Progress | Streaming orchestrator and claim-based worker are implemented; further hardening needed for retries/backoff/non-retriable classifications and high-scale operational validation. |
+| 5. Send Pipeline (1M+ Ready) | Done (Core) | Streaming orchestrator, claim-based worker, retry hardening (RetryAfterError, NonRetriableError, onFailure), bulk RPC, and 10-test integration suite complete. |
 | 6. Tracking, Webhooks, Retention | Done (Core) | Webhook processor, event forwarding, unsubscribe flow, and retention purge function implemented. |
 | 7. UI (HTMX) | Done (Scaffold) | Core pages/routes exist; functional coverage is present, but UX polish remains optional. |
 | 8. Integration, Scale, Readiness | In Progress | Local E2E and DB load profiling are in place; staging e2e, soak validation, and runbook drills remain. |
@@ -28,6 +28,13 @@ As of **February 7, 2026**.
 - Webhook processing and unsubscribe handling
 - Linting via Biome and test suite via Vitest
 - Durable API rate limiting via Upstash REST (with in-memory fallback)
+- Error classification in send worker:
+  - `RetryAfterError` for 429 rate limits (respects `retry-after` header)
+  - `NonRetriableError` for idempotency key errors and missing broadcasts
+  - `onFailure` dead-letter handler marks stuck `processing` rows `failed`
+- Bulk RPC `update_sent_broadcast_sends` replaces sequential DB calls
+- 10-test integration suite (`__tests__/integration/send-pipeline.test.ts`):
+  happy paths, error classification, status rollback, finalization under failure
 - Playwright E2E suite passes locally against running app + configured secrets
 - DB-backed send-batch load profiler (`bun run test:load:db`)
 
@@ -40,9 +47,10 @@ As of **February 7, 2026**.
    - secret rotation
    - stuck broadcast recovery
    - webhook abuse/replay response
-4. Send-worker retry/backoff and non-retriable error policy hardening under staging fault-injection.
 
 ## References
 
 - `/Users/donlair/Projects/email/docs/load-calibration.md`
 - `/Users/donlair/Projects/email/docs/staging-readiness.md`
+- `/Users/donlair/Projects/email/__tests__/integration/send-pipeline.test.ts`
+- `/Users/donlair/Projects/email/docs/staging-readiness-report-2026-02-07.md`

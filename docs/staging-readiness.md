@@ -46,10 +46,16 @@ Pass thresholds (initial):
 
 ## 4) Failure and Recovery Gates
 
-- [ ] Retryable provider failures requeue rows to `pending`.
-- [ ] Non-retryable provider failures mark rows `failed`.
-- [ ] No permanent stuck `processing` rows after run completion.
-- [ ] Broadcast status transitions are consistent with queue state.
+- [x] Retryable provider failures requeue rows to `pending` (regular `Error` for network/5xx/concurrent idempotent). *(integration test: mixed-success partial batch failure)*
+- [x] Rate-limited (429) failures throw `RetryAfterError` with correct delay from `retry-after` header. *(integration test: rate-limit revert-to-pending)*
+- [x] Idempotency errors (`IDEMPOTENCY_KEY_INVALID`, `IDEMPOTENT_REQUEST_MISMATCH`) throw `NonRetriableError` and mark rows `failed`. *(integration test: non-retryable idempotency error)*
+- [ ] Missing broadcast throws `NonRetriableError` (no wasted retries).
+- [x] `onFailure` handler fires after retry exhaustion and marks stuck `processing` rows as `failed`. *(integration test: onFailure handler)*
+- [x] No permanent stuck `processing` rows after run completion. *(integration test: onFailure finalizes broadcast)*
+- [x] Broadcast status transitions are consistent with queue state (finalize fires after failure handler). *(integration tests: finalization timing, onFailure handler, idempotency error)*
+- [ ] `retries: 3` config confirmed in Inngest dashboard (4 total attempts).
+
+Integration test suite: `__tests__/integration/send-pipeline.test.ts` (10 tests, all passing).
 
 ## 5) Operational Drill Gates
 

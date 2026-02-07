@@ -19,7 +19,8 @@ describe("schema migrations", () => {
       "20260204000002_secrets.sql",
       "20260204000003_constraints_indexes.sql",
       "20260204000004_functions_triggers.sql",
-      "20260204000005_rls_policies.sql"
+      "20260204000005_rls_policies.sql",
+      "20260207000001_update_sent_broadcast_sends.sql"
     ]);
   });
 

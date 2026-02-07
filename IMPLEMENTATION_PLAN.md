@@ -17,11 +17,24 @@ Completed:
 - Phase 5 foundation (Inngest endpoint, streaming orchestrator, claim-based batch worker)
 - Most of Phase 6 and Phase 7 scaffolding (webhooks, unsubscribe, retention purge, HTMX pages)
 
+Recently completed:
+- Deep retry/backoff and non-retriable error classification hardening in send worker:
+  - `NonRetriableError` for broadcast-not-found, idempotency key errors
+  - `RetryAfterError` for 429 rate limits (respects Resend `retry-after` header, 60s fallback)
+  - Explicit `retries: 3` config (3 retries = 4 total attempts)
+  - `onFailure` dead-letter handler marks stuck `processing` rows as `failed`
+  - Batch RPC `update_sent_broadcast_sends` replaces 100 sequential DB calls
+  - New migration: `20260207000001_update_sent_broadcast_sends.sql`
+- Send pipeline integration test suite (`__tests__/integration/send-pipeline.test.ts`) — 10 tests:
+  - Happy path: end-to-end, subscription filtering, finalization timing, dedup, empty cohort
+  - Error paths: 429 rate-limit revert-to-pending, idempotency `NonRetriableError` marks failed,
+    `onFailure` handler marks processing→failed and finalizes, invalid-email skipping,
+    mixed success (partial batch failure with pending revert)
+
 In progress / remaining for production readiness:
 - Staging e2e integration runs with repeatable pass gates
 - 1M+ load/soak tests and contention profiling in staging
 - Operational runbooks and failure drills
-- Deep retry/backoff and non-retriable error classification hardening in send worker
 
 ---
 
@@ -60,6 +73,7 @@ In progress / remaining for production readiness:
   - `*_functions_triggers.sql` - stats increments, `updated_at`, queue claims
   - `*_rls_policies.sql` - admin-only policies
   - `*_secrets.sql` - secret metadata tables and vault RPC wrappers
+  - `*_update_sent_broadcast_sends.sql` - bulk-update RPC for send-batch worker
 - Include scale-safe schema updates:
   - `broadcast_runs` table for resumable broadcast execution checkpoints
   - unique constraint on `(broadcast_id, recipient_email)`
@@ -243,12 +257,17 @@ In progress / remaining for production readiness:
   - claim pending sends via DB (`FOR UPDATE SKIP LOCKED`)
   - render emails for claimed recipients
   - call Resend `sendBatch()` (max 100)
-  - update send rows with provider IDs + statuses
+  - bulk-update send rows via `update_sent_broadcast_sends` RPC (single call, not sequential)
   - increment progress counters atomically
   - capture PostHog events for successful sends
   - mark broadcast `sent` when terminal conditions met
-  - retry/backoff for transient errors, non-retriable classification
-- **Test:** `send-batch.test.ts` includes multi-worker contention and idempotent reprocessing
+  - `retries: 3` (4 total attempts) with Inngest error types:
+    - `RetryAfterError` for 429 rate limits (respects `retry-after` header)
+    - `NonRetriableError` for idempotency errors and missing broadcast
+    - Regular `Error` for transient failures (network, concurrent idempotent request, 5xx)
+  - `onFailure` dead-letter handler: marks stuck `processing` sends as `failed`, finalizes broadcast
+- **Test:** `send-batch.test.ts` includes multi-worker contention, idempotent reprocessing, error type assertions, and `handleSendBatchFailure` unit tests
+- **Test:** `send-pipeline.test.ts` integration tests validate full orchestrator→worker flow including error classification, send status rollback, and finalization under failure
 
 ---
 
@@ -323,6 +342,10 @@ In progress / remaining for production readiness:
   - signup -> connect PostHog -> connect Resend -> preflight -> send -> webhook -> stats verification
 - Uses Supabase test instance + mocked external APIs + Inngest test client
 - **Test:** `integration.test.ts`
+- **Done (send pipeline):** `__tests__/integration/send-pipeline.test.ts` — 10 tests covering
+  orchestrator→worker happy paths (end-to-end, subscription filtering, finalization timing, dedup,
+  empty cohort) and error/edge cases (429 rate-limit revert, idempotency NonRetriableError,
+  onFailure dead-letter handler, invalid-email skipping, mixed partial-batch failure)
 
 ### 8.2 — Load and Soak Validation (1M+)
 - Add load harness for send orchestration and worker throughput
