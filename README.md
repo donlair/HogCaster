@@ -2,7 +2,7 @@
 
 A single-tenant email broadcast system that connects **PostHog cohorts** to **Resend** for targeted email delivery, with **Inngest** for reliable background job orchestration.
 
-> **Project status:** Early implementation phase. Core scaffolding and split database migrations are in place; feature modules are in progress.
+> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline foundation are implemented. Broadcast sends are now preflight-gated and use Inngest orchestrator/worker functions. Remaining work is production hardening (distributed rate limiting, full e2e, load/soak, runbooks).
 
 ## Architecture
 
@@ -49,6 +49,43 @@ All architecture decisions, module contracts, API conventions, and operational p
 
 See [specs/ops/deployment.md](specs/ops/deployment.md) for local development setup, environment variables, and deployment instructions.
 
+### Daily Development Commands
+
+```sh
+bun install
+bun run lint
+bun run test
+```
+
+### Local Development with Inngest
+
+Run the app and Inngest dev server in separate terminals:
+
+```sh
+bun run dev
+```
+
+```sh
+bun run dev:inngest
+```
+
+The Inngest dev server syncs functions from:
+
+`http://localhost:3000/api/inngest`
+
+### Current Implementation Coverage
+
+- Auth (`/api/auth/*`) with first-admin bootstrap flow
+- Secret provider abstraction with Supabase Vault and encrypted DB fallback
+- Connections management for PostHog and Resend
+- Subscriptions + cohorts APIs
+- Broadcast CRUD, preview, stats, compliance preflight, send trigger
+- Inngest send pipeline foundations:
+  - `send-broadcast` streaming orchestrator with run checkpoints
+  - `send-batch` claim-based worker using `claim_pending_broadcast_sends`
+- Webhooks, unsubscribe flow, retention purge function
+- HTMX-backed page routes for auth/setup/settings/broadcasts/subscriptions
+
 ## Database Migrations
 
 Migrations are split into ordered files under `supabase/migrations/`:
@@ -69,4 +106,14 @@ Apply to remote with:
 
 ```sh
 supabase db push
+```
+
+## Linting and Formatting
+
+This project uses [Biome](https://biomejs.dev) for linting and formatting.
+
+```sh
+bun run lint
+bun run lint:fix
+bun run format
 ```

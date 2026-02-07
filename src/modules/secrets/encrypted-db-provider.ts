@@ -6,6 +6,18 @@ function toError(code: string, message: string, context?: Record<string, unknown
   return { code, message, context };
 }
 
+function hasId(value: unknown): value is { id: string } {
+  return Boolean(value) && typeof value === "object" && typeof (value as { id?: unknown }).id === "string";
+}
+
+function hasEncryptedCiphertext(value: unknown): value is { encrypted_ciphertext: string | null } {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    Object.prototype.hasOwnProperty.call(value, "encrypted_ciphertext")
+  );
+}
+
 function decodeKey(base64: string): Uint8Array {
   return Uint8Array.from(Buffer.from(base64, "base64"));
 }
@@ -59,7 +71,11 @@ export function createEncryptedDbProvider(db: SupabaseClient, encryptionKeyBase6
           return err(toError("DATABASE_ERROR", "Failed to persist encrypted secret", { error: result.error?.message }));
         }
 
-        return ok({ id: String((result.data as { id: string }).id), provider: "encrypted_db", name });
+        if (!hasId(result.data)) {
+          return err(toError("DATABASE_ERROR", "Secret id missing in encrypted secret response"));
+        }
+
+        return ok({ id: result.data.id, provider: "encrypted_db", name });
       } catch (error) {
         return err(toError("SECRET_WRITE_FAILED", "Failed to encrypt secret", { error: String(error) }));
       }
@@ -77,7 +93,11 @@ export function createEncryptedDbProvider(db: SupabaseClient, encryptionKeyBase6
           return err(toError("NOT_FOUND", "Secret not found", { secretId }));
         }
 
-        const payload = (result.data as { encrypted_ciphertext: string | null }).encrypted_ciphertext;
+        if (!hasEncryptedCiphertext(result.data)) {
+          return err(toError("NOT_FOUND", "Encrypted payload missing", { secretId }));
+        }
+
+        const payload = result.data.encrypted_ciphertext;
         if (!payload) {
           return err(toError("NOT_FOUND", "Encrypted payload missing", { secretId }));
         }

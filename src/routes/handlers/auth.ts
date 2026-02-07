@@ -1,44 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { json } from "@/lib/http";
-
-interface SignupPayload {
-  email: string;
-  password: string;
-}
-
-interface LoginPayload {
-  email: string;
-  password: string;
-}
-
-interface ResetPasswordPayload {
-  email: string;
-}
+import { parseJsonWithSchema } from "@/lib/validation";
+import { loginSchema, resetPasswordSchema, signupSchema } from "@/routes/schemas";
 
 interface AuthHandlersDeps {
   db: SupabaseClient;
   authClient: SupabaseClient;
 }
 
-function badRequest(message: string): Response {
-  return json({ error: message }, { status: 400 });
-}
-
-async function readJson<T>(request: Request): Promise<T | null> {
-  try {
-    return (await request.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 export function createAuthHandlers(deps: AuthHandlersDeps) {
   return {
     signup: async (request: Request): Promise<Response> => {
-      const payload = await readJson<SignupPayload>(request);
-      if (!payload?.email || !payload?.password) {
-        return badRequest("email and password are required");
+      const parsed = await parseJsonWithSchema(request, signupSchema);
+      if (!parsed.ok) {
+        return parsed.response;
       }
+      const payload = parsed.value;
 
       const created = await deps.db.auth.admin.createUser({
         email: payload.email,
@@ -73,10 +50,11 @@ export function createAuthHandlers(deps: AuthHandlersDeps) {
     },
 
     login: async (request: Request): Promise<Response> => {
-      const payload = await readJson<LoginPayload>(request);
-      if (!payload?.email || !payload?.password) {
-        return badRequest("email and password are required");
+      const parsed = await parseJsonWithSchema(request, loginSchema);
+      if (!parsed.ok) {
+        return parsed.response;
       }
+      const payload = parsed.value;
 
       const result = await deps.authClient.auth.signInWithPassword({
         email: payload.email,
@@ -114,7 +92,12 @@ export function createAuthHandlers(deps: AuthHandlersDeps) {
     },
 
     resetPassword: async (request: Request): Promise<Response> => {
-      const payload = await readJson<ResetPasswordPayload>(request);
+      const parsed = await parseJsonWithSchema(request, resetPasswordSchema);
+      if (!parsed.ok) {
+        // Keep enumeration-safe behavior: return 200 even on malformed input.
+        return json({ data: { ok: true } }, { status: 200 });
+      }
+      const payload = parsed.value;
 
       if (payload?.email) {
         await deps.authClient.auth.resetPasswordForEmail(payload.email);

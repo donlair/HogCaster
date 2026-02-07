@@ -7,6 +7,23 @@ Design constraints applied:
 - Must support fallback secret storage strategy
 - Must enforce compliance gates before send
 
+## Current Status (February 7, 2026)
+
+Completed:
+- Phase 1 (foundation, migrations, auth/security baseline)
+- Phase 2 (secrets/providers + connections + module wiring)
+- Phase 3 (subscriptions + cohorts endpoints)
+- Phase 4 (renderer, broadcast CRUD/stats, compliance preflight with send gating)
+- Phase 5 foundation (Inngest endpoint, streaming orchestrator, claim-based batch worker)
+- Most of Phase 6 and Phase 7 scaffolding (webhooks, unsubscribe, retention purge, HTMX pages)
+
+In progress / remaining for production readiness:
+- Durable distributed rate limiting backend (replace in-memory default behavior)
+- Full e2e integration suite against local Supabase + Inngest dev
+- 1M+ load/soak tests and contention profiling
+- Operational runbooks and failure drills
+- Deep retry/backoff and non-retriable error classification hardening in send worker
+
 ---
 
 ## Phase 1: Foundation + Baseline Security
@@ -15,7 +32,7 @@ Design constraints applied:
 - `bun init` with TypeScript
 - Configure `tsconfig.json` (strict, path alias `@/` -> `src/`)
 - Add dependencies: `@supabase/supabase-js`, `inngest`, `resend`, `marked`, `zod`, `svix`
-- Add dev dependencies: `vitest`, `msw`, `@types/bun`
+- Add dev dependencies: `vitest`, `msw`, `@types/bun`, `@biomejs/biome`
 - Create `vitest.config.ts` with path aliases, globals, MSW setup
 - Create MSW setup files:
   - `__tests__/mocks/handlers.ts` - PostHog + Resend mock HTTP handlers
@@ -198,7 +215,7 @@ Design constraints applied:
 - Create `src/inngest/index.ts` with function exports + serve handler
 - Update `api/inngest.ts` for `POST` and `PUT`
 - Mount `/api/inngest` in local Bun router
-- Verify registration with `npx inngest-cli@latest dev`
+- Verify registration with local script `bun run dev:inngest`
 - **Test:** endpoint responds to `PUT` and `POST`
 
 ### 5.1b — Send Broadcast Orchestrator (Streaming + Checkpointed)

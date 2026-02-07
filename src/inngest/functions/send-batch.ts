@@ -1,0 +1,280 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createDbClient } from "@/lib/db";
+import { inngest } from "@/inngest/client";
+import { renderEmail } from "@/modules/email-renderer";
+import { createResendClient } from "@/modules/resend-client";
+import { createSecretProvider, type SecretProvider } from "@/modules/secrets";
+
+interface BroadcastRow {
+  id: string;
+  subject: string;
+  body_markdown: string | null;
+  body_html: string | null;
+  from_email: string;
+  from_name: string | null;
+  reply_to: string | null;
+  status: "draft" | "sending" | "sent" | "failed" | "paused";
+}
+
+interface SendRow {
+  id: string;
+  recipient_email: string;
+  posthog_distinct_id: string | null;
+}
+
+interface ResendConnectionRow {
+  api_key_secret_id: string;
+  from_email: string;
+  from_name: string | null;
+}
+
+export interface SendBatchDeps {
+  db: SupabaseClient;
+  appUrl: string;
+  loadResendConnection: () => Promise<{ apiKey: string; fromEmail: string; fromName: string | null }>;
+}
+
+export interface SendBatchOptions {
+  broadcastId: string;
+  claimLimit?: number;
+}
+
+async function getBroadcast(db: SupabaseClient, broadcastId: string): Promise<BroadcastRow> {
+  const result = await db
+    .from("broadcasts")
+    .select("id,subject,body_markdown,body_html,from_email,from_name,reply_to,status")
+    .eq("id", broadcastId)
+    .single();
+
+  if (result.error || !result.data) {
+    throw new Error("Broadcast not found");
+  }
+
+  return result.data as BroadcastRow;
+}
+
+async function claimPending(
+  db: SupabaseClient,
+  broadcastId: string,
+  claimLimit: number
+): Promise<SendRow[]> {
+  const claimResult = await db.rpc("claim_pending_broadcast_sends", {
+    p_broadcast_id: broadcastId,
+    p_limit: claimLimit
+  });
+
+  if (claimResult.error) {
+    throw new Error(`Failed to claim sends: ${claimResult.error.message}`);
+  }
+
+  return (claimResult.data ?? []) as SendRow[];
+}
+
+async function getCount(
+  db: SupabaseClient,
+  broadcastId: string,
+  status: "pending" | "processing"
+): Promise<number> {
+  const result = await db
+    .from("broadcast_sends")
+    .select("id", { count: "exact", head: true })
+    .eq("broadcast_id", broadcastId)
+    .eq("status", status);
+
+  if (result.error) {
+    throw new Error(`Failed counting ${status} sends: ${result.error.message}`);
+  }
+
+  return result.count ?? 0;
+}
+
+async function finalizeBroadcastIfDone(db: SupabaseClient, broadcastId: string): Promise<void> {
+  const [pending, processing] = await Promise.all([
+    getCount(db, broadcastId, "pending"),
+    getCount(db, broadcastId, "processing")
+  ]);
+
+  if (pending === 0 && processing === 0) {
+    const result = await db
+      .from("broadcasts")
+      .update({
+        status: "sent",
+        completed_at: new Date().toISOString(),
+        sent_at: new Date().toISOString()
+      })
+      .eq("id", broadcastId)
+      .eq("status", "sending");
+    if (result.error) {
+      throw new Error(`Failed to finalize broadcast: ${result.error.message}`);
+    }
+  }
+}
+
+function renderSendInput(
+  broadcast: BroadcastRow,
+  send: SendRow,
+  appUrl: string
+): {
+  to: string;
+  subject: string;
+  html: string;
+  headers: Record<string, string>;
+} {
+  const unsubscribeUrl = `${appUrl.replace(/\/$/, "")}/unsubscribe/${send.id}`;
+  const rendered = renderEmail(
+    {
+      subject: broadcast.subject,
+      bodyMarkdown: broadcast.body_markdown ?? "",
+      bodyHtml: broadcast.body_html ?? undefined
+    },
+    {
+      email: send.recipient_email,
+      unsubscribeUrl,
+      variables: { email: send.recipient_email }
+    }
+  );
+
+  return {
+    to: send.recipient_email,
+    subject: rendered.subject,
+    html: rendered.html,
+    headers: {
+      "List-Unsubscribe": `<${unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+    }
+  };
+}
+
+export async function processBroadcastBatch(
+  deps: SendBatchDeps,
+  options: SendBatchOptions
+): Promise<{ ok: true; broadcastId: string; claimed: number; sent: number }> {
+  const claimLimit = Math.max(1, Math.min(options.claimLimit ?? 100, 100));
+  const broadcast = await getBroadcast(deps.db, options.broadcastId);
+  if (broadcast.status !== "sending") {
+    return { ok: true, broadcastId: options.broadcastId, claimed: 0, sent: 0 };
+  }
+
+  const claimed = await claimPending(deps.db, options.broadcastId, claimLimit);
+  if (claimed.length === 0) {
+    await finalizeBroadcastIfDone(deps.db, options.broadcastId);
+    return { ok: true, broadcastId: options.broadcastId, claimed: 0, sent: 0 };
+  }
+
+  const resendConnection = await deps.loadResendConnection();
+  const resendClient = createResendClient({ apiKey: resendConnection.apiKey });
+  const fromEmail = broadcast.from_email || resendConnection.fromEmail;
+  const fromName = broadcast.from_name ?? resendConnection.fromName;
+  const from = fromName ? `${fromName} <${fromEmail}>` : fromEmail;
+
+  const emails = claimed.map((send) => {
+    const rendered = renderSendInput(broadcast, send, deps.appUrl);
+    const headers: Record<string, string> = { ...rendered.headers };
+    if (broadcast.reply_to) {
+      headers["Reply-To"] = broadcast.reply_to;
+    }
+
+    return {
+      from,
+      to: rendered.to,
+      subject: rendered.subject,
+      html: rendered.html,
+      headers
+    };
+  });
+
+  const sendResult = await resendClient.sendBatch({
+    emails,
+    idempotencyKey: `${options.broadcastId}:${Date.now()}`
+  });
+
+  if (!sendResult.ok) {
+    const failedUpdate = await deps.db
+      .from("broadcast_sends")
+      .update({
+        status: "failed",
+        failed_at: new Date().toISOString(),
+        error: sendResult.error.message
+      })
+      .in(
+        "id",
+        claimed.map((row) => row.id)
+      );
+    if (failedUpdate.error) {
+      throw new Error(`Failed to mark claimed sends as failed: ${failedUpdate.error.message}`);
+    }
+    throw new Error(`Resend batch failed: ${sendResult.error.message}`);
+  }
+
+  const now = new Date().toISOString();
+  const ids = sendResult.value.data;
+  for (let i = 0; i < claimed.length; i += 1) {
+    const update = await deps.db
+      .from("broadcast_sends")
+      .update({
+        status: "sent",
+        sent_at: now,
+        resend_email_id: ids[i]?.id ?? null,
+        error: null
+      })
+      .eq("id", claimed[i]?.id ?? "");
+    if (update.error) {
+      throw new Error(`Failed to update send status: ${update.error.message}`);
+    }
+  }
+
+  await finalizeBroadcastIfDone(deps.db, options.broadcastId);
+  return { ok: true, broadcastId: options.broadcastId, claimed: claimed.length, sent: claimed.length };
+}
+
+async function loadResendConnection(
+  db: SupabaseClient,
+  secretProvider: SecretProvider
+): Promise<{ apiKey: string; fromEmail: string; fromName: string | null }> {
+  const result = await db
+    .from("resend_connections")
+    .select("api_key_secret_id,from_email,from_name")
+    .eq("singleton", true)
+    .maybeSingle();
+
+  if (result.error || !result.data) {
+    throw new Error("Resend connection missing");
+  }
+
+  const row = result.data as ResendConnectionRow;
+  const secret = await secretProvider.readSecret(row.api_key_secret_id);
+  if (!secret.ok) {
+    throw new Error("Failed to read Resend API key");
+  }
+
+  return { apiKey: secret.value, fromEmail: row.from_email, fromName: row.from_name };
+}
+
+function getSecretProvider(db: SupabaseClient): SecretProvider {
+  const preferred =
+    process.env.SECRET_PROVIDER === "encrypted_db" ? "encrypted_db" : "supabase_vault";
+  return createSecretProvider(db, {
+    preferred,
+    encryptionKeyBase64: process.env.SECRET_ENCRYPTION_KEY
+  });
+}
+
+export const sendBatchFunction = inngest.createFunction(
+  { id: "send-batch" },
+  { event: "broadcast/send-batch" },
+  async ({ event }) => {
+    const db = createDbClient();
+    const secretProvider = getSecretProvider(db);
+    const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+
+    return processBroadcastBatch(
+      {
+        db,
+        appUrl,
+        loadResendConnection: () => loadResendConnection(db, secretProvider)
+      },
+      { broadcastId: event.data.broadcastId }
+    );
+  }
+);
+

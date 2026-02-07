@@ -1,10 +1,18 @@
 import { createAuthClient } from "@/lib/auth-client";
 import { createDbClient } from "@/lib/db";
-import { type PostHogClient } from "@/modules/posthog-client";
+import { inngest } from "@/inngest/client";
+import type { PostHogClient } from "@/modules/posthog-client";
+import { createBroadcastManager } from "@/modules/broadcast-manager";
+import { createWebhookProcessor } from "@/modules/webhook-processor";
+import { createUnsubscribeHandler } from "@/modules/unsubscribe-handler";
 import { createSubscriptionManager } from "@/modules/subscription-manager";
+import { createCompliancePreflight } from "@/modules/compliance-preflight";
+import { createBroadcastHandlers } from "@/routes/handlers/broadcasts";
 import { createConnectionHandlers } from "@/routes/handlers/connections";
 import { createCohortsHandlers } from "@/routes/handlers/cohorts";
 import { createSubscriptionsHandlers } from "@/routes/handlers/subscriptions";
+import { createUnsubscribeHandlers } from "@/routes/handlers/unsubscribe";
+import { createWebhooksHandlers } from "@/routes/handlers/webhooks";
 import { createSecretProvider } from "@/modules/secrets";
 
 export interface AppModules {
@@ -13,6 +21,9 @@ export interface AppModules {
   connectionHandlers: ReturnType<typeof createConnectionHandlers>;
   subscriptionsHandlers: ReturnType<typeof createSubscriptionsHandlers>;
   cohortsHandlers: ReturnType<typeof createCohortsHandlers>;
+  broadcastHandlers: ReturnType<typeof createBroadcastHandlers>;
+  webhooksHandlers: ReturnType<typeof createWebhooksHandlers>;
+  unsubscribeHandlers: ReturnType<typeof createUnsubscribeHandlers>;
 }
 
 let cachedModules: AppModules | undefined;
@@ -50,6 +61,25 @@ export function getModules(): AppModules {
   };
 
   const posthogClient: PostHogClient = unavailablePosthogClient;
+  const webhookProcessor = createWebhookProcessor({
+    db,
+    subscriptionManager,
+    webhookSecret: process.env.RESEND_WEBHOOK_SECRET ?? ""
+  });
+  const unsubscribeHandler = createUnsubscribeHandler({
+    db,
+    subscriptionManager
+  });
+  const broadcastManager = createBroadcastManager({
+    db,
+    posthogClient,
+    subscriptionManager
+  });
+  const compliancePreflight = createCompliancePreflight({
+    db,
+    secretProvider,
+    appUrl: process.env.APP_URL
+  });
 
   cachedModules = {
     authClient,
@@ -59,7 +89,19 @@ export function getModules(): AppModules {
     cohortsHandlers: createCohortsHandlers({
       posthogClient,
       subscriptionManager
-    })
+    }),
+    broadcastHandlers: createBroadcastHandlers({
+      manager: broadcastManager,
+      compliancePreflight,
+      enqueueSendEvent: async (broadcastId: string) => {
+        await inngest.send({
+          name: "broadcast/send",
+          data: { broadcastId }
+        });
+      }
+    }),
+    webhooksHandlers: createWebhooksHandlers({ processor: webhookProcessor }),
+    unsubscribeHandlers: createUnsubscribeHandlers({ handler: unsubscribeHandler })
   };
 
   return cachedModules;

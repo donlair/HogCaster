@@ -1,5 +1,7 @@
 import type { SubscriptionManager, SubscriptionStatus } from "@/modules/subscription-manager";
 import { json } from "@/lib/http";
+import { parseJsonWithSchema } from "@/lib/validation";
+import { updateSubscriptionSchema } from "@/routes/schemas";
 
 interface SubscriptionsHandlersDeps {
   manager: SubscriptionManager;
@@ -43,16 +45,11 @@ export function createSubscriptionsHandlers(deps: SubscriptionsHandlersDeps) {
     },
 
     update: async (request: Request, id: string): Promise<Response> => {
-      let body: { status?: SubscriptionStatus } | null = null;
-      try {
-        body = (await request.json()) as { status?: SubscriptionStatus };
-      } catch {
-        return json({ error: "Invalid JSON" }, { status: 400 });
+      const parsed = await parseJsonWithSchema(request, updateSubscriptionSchema);
+      if (!parsed.ok) {
+        return parsed.response;
       }
-
-      if (!body?.status) {
-        return json({ error: "status is required" }, { status: 400 });
-      }
+      const body = parsed.value;
 
       // Resolve email by subscription id.
       const list = await deps.manager.listSubscriptions({ limit: 1, offset: 0 });

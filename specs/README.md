@@ -8,6 +8,11 @@ HogCaster is a single-tenant email broadcast system that integrates PostHog coho
 
 **Single-tenant:** One instance per deployment. No organizations table, no multi-user roles. Single admin user.
 
+## Implementation Status
+
+As of **February 7, 2026**, the codebase includes implemented route handlers and modules for auth, connections, subscriptions, broadcasts, compliance preflight, Inngest send functions, webhook processing, unsubscribe handling, retention purge, and HTMX page scaffolding.  
+Remaining work is primarily readiness-focused: full e2e coverage, load/soak validation at 1M+ scale, and operational runbooks.
+
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                              HogCaster System                                │
@@ -118,6 +123,11 @@ Start with the foundational decisions, then explore areas relevant to your work.
 
 - [Strategy](./testing/strategy.md) — test pyramid, manual checklist, automation plan
 
+### Developer Tooling
+
+- Lint/format: Biome (`bun run lint`, `bun run format`)
+- Local jobs: Inngest dev server (`bun run dev:inngest`)
+
 ### Project
 
 - [Repo Structure](./repo-structure.md) — directory layout and conventions
@@ -185,11 +195,14 @@ User creates broadcast → broadcast-manager stores broadcast
 
 ### Broadcast Execution
 ```
-Inngest triggers send → broadcast-manager fetches cohort members
-                      → subscription-manager filters unsubscribed
-                      → email-renderer converts markdown → HTML + variables
-                      → resend-client sends emails (rate-limited)
-                      → posthog-client records send events
+Inngest send-broadcast → streams cohort members from PostHog
+                      → filters recipients via subscription-manager
+                      → writes pending broadcast_sends + run checkpoints
+                      → fans out send-batch events
+Inngest send-batch    → claims pending rows via SKIP LOCKED function
+                      → email-renderer builds per-recipient payloads
+                      → resend-client sends batch (max 100)
+                      → updates send status/provider IDs
 ```
 
 ### Webhook Processing

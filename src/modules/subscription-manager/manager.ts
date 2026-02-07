@@ -22,6 +22,14 @@ function isDeliverable(status: SubscriptionStatus | null | undefined): boolean {
   return !status || status === "subscribed";
 }
 
+function hasSubscriptionStatus(value: unknown): value is { status?: SubscriptionStatus } {
+  return Boolean(value) && typeof value === "object";
+}
+
+function hasPosthogDistinctId(value: unknown): value is { posthog_distinct_id?: string } {
+  return Boolean(value) && typeof value === "object";
+}
+
 export function highestPriorityStatus(statuses: SubscriptionStatus[]): SubscriptionStatus {
   return [...statuses].sort((a, b) => STATUS_PRIORITY.indexOf(a) - STATUS_PRIORITY.indexOf(b))[0] ?? "subscribed";
 }
@@ -118,7 +126,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
         return err(toError("DATABASE_ERROR", "Failed to read subscription", { error: result.error.message }));
       }
 
-      const status = (result.data as { status?: SubscriptionStatus } | null)?.status;
+      const status = hasSubscriptionStatus(result.data) ? result.data.status : undefined;
       return ok(isDeliverable(status));
     },
 
@@ -177,7 +185,9 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
         return err(toError("DATABASE_ERROR", "Failed to lookup subscription", { error: byEmail.error.message }));
       }
 
-      const distinctId = (byEmail.data as { posthog_distinct_id?: string } | null)?.posthog_distinct_id ?? normalized;
+      const distinctId = hasPosthogDistinctId(byEmail.data)
+        ? byEmail.data.posthog_distinct_id ?? normalized
+        : normalized;
       await db.from("soft_bounces").insert({ posthog_distinct_id: distinctId, bounced_at: new Date().toISOString() });
 
       const countResult = await db

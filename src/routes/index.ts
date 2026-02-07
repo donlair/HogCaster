@@ -3,10 +3,13 @@ import { createAuthClient } from "@/lib/auth-client";
 import { createDbClient } from "@/lib/db";
 import { getModules } from "@/lib/modules";
 import { extractSessionToken } from "@/lib/cookies";
+import { handleInngestRequest } from "@/inngest";
 import { createAuthHandlers } from "@/routes/handlers/auth";
 import { handleHealth } from "@/routes/handlers/health";
+import { createPageHandlers } from "@/routes/handlers/pages";
 import { createCsrfMiddleware } from "@/routes/middleware/csrf";
 import { createCorsMiddleware } from "@/routes/middleware/cors";
+import { errorHandlerMiddleware } from "@/routes/middleware/error-handler";
 import {
   createRateLimitMiddleware,
   type RateLimitStore
@@ -38,6 +41,39 @@ interface CohortRouteHandlers {
   countDeliverable: (request: Request, cohortId: string) => Promise<Response>;
 }
 
+interface BroadcastRouteHandlers {
+  list: (request: Request) => Promise<Response>;
+  get: (request: Request, id: string) => Promise<Response>;
+  create: (request: Request) => Promise<Response>;
+  update: (request: Request, id: string) => Promise<Response>;
+  remove: (request: Request, id: string) => Promise<Response>;
+  preview: (request: Request, id: string) => Promise<Response>;
+  stats: (request: Request, id: string) => Promise<Response>;
+  preflight: (request: Request, id: string) => Promise<Response>;
+  send: (request: Request, id: string) => Promise<Response>;
+}
+
+interface WebhooksRouteHandlers {
+  resend: (request: Request) => Promise<Response>;
+}
+
+interface UnsubscribeRouteHandlers {
+  getPage: (request: Request, sendId: string) => Promise<Response>;
+  postPage: (request: Request, sendId: string) => Promise<Response>;
+}
+
+interface PageRouteHandlers {
+  login: (request: Request) => Response;
+  signup: (request: Request) => Response;
+  setup: (request: Request) => Response;
+  settings: (request: Request) => Response;
+  broadcasts: (request: Request) => Response;
+  broadcastNew: (request: Request) => Response;
+  broadcastDetail: (request: Request, id: string) => Response;
+  broadcastEdit: (request: Request, id: string) => Response;
+  subscriptions: (request: Request) => Response;
+}
+
 function createDefaultAuthHandlers(): AuthRouteHandlers {
   const db = createDbClient();
   const authClient = createAuthClient();
@@ -56,18 +92,76 @@ function createDefaultCohortHandlers(): CohortRouteHandlers {
   return getModules().cohortsHandlers;
 }
 
+function createDefaultBroadcastHandlers(): BroadcastRouteHandlers {
+  return getModules().broadcastHandlers;
+}
+
+function createDefaultWebhooksHandlers(): WebhooksRouteHandlers {
+  return getModules().webhooksHandlers;
+}
+
+function createDefaultUnsubscribeHandlers(): UnsubscribeRouteHandlers {
+  return getModules().unsubscribeHandlers;
+}
+
+function createDefaultPageHandlers(): PageRouteHandlers {
+  return createPageHandlers();
+}
+
 async function dispatch(
   request: Request,
   getAuthHandlers: () => AuthRouteHandlers,
   getConnectionHandlers: () => ConnectionRouteHandlers,
   getSubscriptionHandlers: () => SubscriptionRouteHandlers,
   getCohortHandlers: () => CohortRouteHandlers,
+  getBroadcastHandlers: () => BroadcastRouteHandlers,
+  getWebhooksHandlers: () => WebhooksRouteHandlers,
+  getUnsubscribeHandlers: () => UnsubscribeRouteHandlers,
+  getPageHandlers: () => PageRouteHandlers,
   authorize: (request: Request) => Promise<boolean>
 ): Promise<Response> {
   const url = new URL(request.url);
 
   if (request.method === "GET" && url.pathname === "/api/health") {
     return handleHealth();
+  }
+
+  if (request.method === "GET" && url.pathname === "/login") {
+    return getPageHandlers().login(request);
+  }
+
+  if (request.method === "GET" && url.pathname === "/signup") {
+    return getPageHandlers().signup(request);
+  }
+
+  if (request.method === "GET" && url.pathname === "/setup") {
+    return getPageHandlers().setup(request);
+  }
+
+  if (request.method === "GET" && url.pathname === "/settings") {
+    return getPageHandlers().settings(request);
+  }
+
+  if (request.method === "GET" && url.pathname === "/broadcasts") {
+    return getPageHandlers().broadcasts(request);
+  }
+
+  if (request.method === "GET" && url.pathname === "/broadcasts/new") {
+    return getPageHandlers().broadcastNew(request);
+  }
+
+  if (request.method === "GET" && /^\/broadcasts\/[^/]+$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[2] ?? "";
+    return getPageHandlers().broadcastDetail(request, id);
+  }
+
+  if (request.method === "GET" && /^\/broadcasts\/[^/]+\/edit$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[2] ?? "";
+    return getPageHandlers().broadcastEdit(request, id);
+  }
+
+  if (request.method === "GET" && url.pathname === "/subscriptions") {
+    return getPageHandlers().subscriptions(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/auth/signup") {
@@ -92,7 +186,9 @@ async function dispatch(
     url.pathname === "/api/subscriptions" ||
     url.pathname.startsWith("/api/subscriptions/") ||
     url.pathname === "/api/cohorts" ||
-    url.pathname.startsWith("/api/cohorts/")
+    url.pathname.startsWith("/api/cohorts/") ||
+    url.pathname === "/api/broadcasts" ||
+    url.pathname.startsWith("/api/broadcasts/")
   ) {
     const authorized = await authorize(request);
     if (!authorized) {
@@ -141,8 +237,65 @@ async function dispatch(
     return getCohortHandlers().countDeliverable(request, cohortId);
   }
 
+  if (request.method === "GET" && url.pathname === "/api/broadcasts") {
+    return getBroadcastHandlers().list(request);
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/broadcasts") {
+    return getBroadcastHandlers().create(request);
+  }
+
+  if (request.method === "GET" && /^\/api\/broadcasts\/[^/]+$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return getBroadcastHandlers().get(request, id);
+  }
+
+  if (request.method === "PATCH" && /^\/api\/broadcasts\/[^/]+$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return getBroadcastHandlers().update(request, id);
+  }
+
+  if (request.method === "DELETE" && /^\/api\/broadcasts\/[^/]+$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return getBroadcastHandlers().remove(request, id);
+  }
+
+  if (request.method === "GET" && /^\/api\/broadcasts\/[^/]+\/preview$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return getBroadcastHandlers().preview(request, id);
+  }
+
+  if (request.method === "GET" && /^\/api\/broadcasts\/[^/]+\/stats$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return getBroadcastHandlers().stats(request, id);
+  }
+
+  if (request.method === "POST" && /^\/api\/broadcasts\/[^/]+\/preflight$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return getBroadcastHandlers().preflight(request, id);
+  }
+
+  if (request.method === "POST" && /^\/api\/broadcasts\/[^/]+\/send$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return getBroadcastHandlers().send(request, id);
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/webhooks/resend") {
+    return getWebhooksHandlers().resend(request);
+  }
+
+  if (request.method === "GET" && /^\/unsubscribe\/[^/]+$/.test(url.pathname)) {
+    const sendId = url.pathname.split("/")[2] ?? "";
+    return getUnsubscribeHandlers().getPage(request, sendId);
+  }
+
+  if (request.method === "POST" && /^\/unsubscribe\/[^/]+$/.test(url.pathname)) {
+    const sendId = url.pathname.split("/")[2] ?? "";
+    return getUnsubscribeHandlers().postPage(request, sendId);
+  }
+
   if (url.pathname === "/api/inngest") {
-    return new Response("Not implemented", { status: 501 });
+    return handleInngestRequest(request);
   }
 
   return new Response("Not Found", { status: 404 });
@@ -155,6 +308,10 @@ export function createAppHandler(
     connectionHandlers?: ConnectionRouteHandlers;
     subscriptionHandlers?: SubscriptionRouteHandlers;
     cohortHandlers?: CohortRouteHandlers;
+    broadcastHandlers?: BroadcastRouteHandlers;
+    webhooksHandlers?: WebhooksRouteHandlers;
+    unsubscribeHandlers?: UnsubscribeRouteHandlers;
+    pageHandlers?: PageRouteHandlers;
     authorizeToken?: (token: string) => Promise<boolean>;
     rateLimitStore?: RateLimitStore;
     rateLimitRule?: (request: Request) => { name: string; limit: number; windowMs: number };
@@ -165,6 +322,10 @@ export function createAppHandler(
   let cachedConnectionHandlers: ConnectionRouteHandlers | undefined = options.connectionHandlers;
   let cachedSubscriptionHandlers: SubscriptionRouteHandlers | undefined = options.subscriptionHandlers;
   let cachedCohortHandlers: CohortRouteHandlers | undefined = options.cohortHandlers;
+  let cachedBroadcastHandlers: BroadcastRouteHandlers | undefined = options.broadcastHandlers;
+  let cachedWebhooksHandlers: WebhooksRouteHandlers | undefined = options.webhooksHandlers;
+  let cachedUnsubscribeHandlers: UnsubscribeRouteHandlers | undefined = options.unsubscribeHandlers;
+  let cachedPageHandlers: PageRouteHandlers | undefined = options.pageHandlers;
 
   const getAuthHandlers = (): AuthRouteHandlers => {
     if (!cachedAuthHandlers) {
@@ -194,6 +355,34 @@ export function createAppHandler(
     return cachedCohortHandlers;
   };
 
+  const getBroadcastHandlers = (): BroadcastRouteHandlers => {
+    if (!cachedBroadcastHandlers) {
+      cachedBroadcastHandlers = createDefaultBroadcastHandlers();
+    }
+    return cachedBroadcastHandlers;
+  };
+
+  const getWebhooksHandlers = (): WebhooksRouteHandlers => {
+    if (!cachedWebhooksHandlers) {
+      cachedWebhooksHandlers = createDefaultWebhooksHandlers();
+    }
+    return cachedWebhooksHandlers;
+  };
+
+  const getUnsubscribeHandlers = (): UnsubscribeRouteHandlers => {
+    if (!cachedUnsubscribeHandlers) {
+      cachedUnsubscribeHandlers = createDefaultUnsubscribeHandlers();
+    }
+    return cachedUnsubscribeHandlers;
+  };
+
+  const getPageHandlers = (): PageRouteHandlers => {
+    if (!cachedPageHandlers) {
+      cachedPageHandlers = createDefaultPageHandlers();
+    }
+    return cachedPageHandlers;
+  };
+
   const authorize = async (request: Request): Promise<boolean> => {
     const token = extractSessionToken(request);
     if (!token) {
@@ -211,6 +400,7 @@ export function createAppHandler(
 
   return compose(
     [
+      errorHandlerMiddleware,
       createCorsMiddleware(options.appUrl),
       securityHeadersMiddleware,
       createRateLimitMiddleware({
@@ -226,6 +416,10 @@ export function createAppHandler(
         getConnectionHandlers,
         getSubscriptionHandlers,
         getCohortHandlers,
+        getBroadcastHandlers,
+        getWebhooksHandlers,
+        getUnsubscribeHandlers,
+        getPageHandlers,
         authorize
       )
   );

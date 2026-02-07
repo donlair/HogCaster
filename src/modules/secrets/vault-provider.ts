@@ -6,6 +6,38 @@ function toError(code: string, message: string, context?: Record<string, unknown
   return { code, message, context };
 }
 
+interface AppSecretPointerRow {
+  id: string;
+  vault_secret_id: string | null;
+}
+
+interface SecretIdRow {
+  id: string;
+}
+
+function isAppSecretPointerRow(value: unknown): value is AppSecretPointerRow {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === "string" && (row.vault_secret_id === null || typeof row.vault_secret_id === "string");
+}
+
+function isSecretIdRow(value: unknown): value is SecretIdRow {
+  return Boolean(value) && typeof value === "object" && typeof (value as { id?: unknown }).id === "string";
+}
+
+function hasVaultPointer(value: unknown): value is { vault_secret_id: string | null } {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    ((value as { vault_secret_id?: unknown }).vault_secret_id === null ||
+      typeof (value as { vault_secret_id?: unknown }).vault_secret_id === "string")
+  );
+}
+
+function isVaultReadRow(value: unknown): value is { decrypted_secret?: string } {
+  return Boolean(value) && typeof value === "object";
+}
+
 export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider {
   return {
     async upsertSecret({ name, value, description }): Promise<Result<SecretDescriptor, ModuleError>> {
@@ -19,7 +51,8 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
         return err(toError("DATABASE_ERROR", "Failed to query app_secrets", { error: existingResult.error.message }));
       }
 
-      const existing = existingResult.data as { id: string; vault_secret_id: string | null } | null;
+      const existingRaw = existingResult.data;
+      const existing = isAppSecretPointerRow(existingRaw) ? existingRaw : null;
       if (existing?.vault_secret_id) {
         const update = await db.rpc("vault_update_secret", {
           secret_id: existing.vault_secret_id,
@@ -60,7 +93,11 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
         return err(toError("DATABASE_ERROR", "Failed to persist app_secrets record", { error: upsert.error?.message }));
       }
 
-      return ok({ id: String((upsert.data as { id: string }).id), provider: "supabase_vault", name });
+      if (!isSecretIdRow(upsert.data)) {
+        return err(toError("DATABASE_ERROR", "Secret id missing in upsert response"));
+      }
+
+      return ok({ id: upsert.data.id, provider: "supabase_vault", name });
     },
 
     async readSecret(secretId: string): Promise<Result<string, ModuleError>> {
@@ -74,7 +111,11 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
         return err(toError("NOT_FOUND", "Secret record not found", { secretId }));
       }
 
-      const vaultSecretId = (record.data as { vault_secret_id: string | null }).vault_secret_id;
+      if (!hasVaultPointer(record.data)) {
+        return err(toError("NOT_FOUND", "Vault secret pointer missing", { secretId }));
+      }
+
+      const vaultSecretId = record.data.vault_secret_id;
       if (!vaultSecretId) {
         return err(toError("NOT_FOUND", "Vault secret pointer missing", { secretId }));
       }
@@ -85,7 +126,7 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
       }
 
       const row = Array.isArray(secret.data) ? secret.data[0] : secret.data;
-      const value = (row as { decrypted_secret?: string } | null)?.decrypted_secret;
+      const value = isVaultReadRow(row) ? row.decrypted_secret : undefined;
       if (!value) {
         return err(toError("NOT_FOUND", "Decrypted secret missing", { secretId }));
       }

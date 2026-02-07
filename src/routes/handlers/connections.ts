@@ -1,37 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { json } from "@/lib/http";
+import { parseJsonWithSchema } from "@/lib/validation";
 import { createPostHogClient } from "@/modules/posthog-client";
 import { createResendClient } from "@/modules/resend-client";
 import type { SecretProvider } from "@/modules/secrets";
+import { posthogConnectionSchema, resendConnectionSchema } from "@/routes/schemas";
 
 interface ConnectionHandlersDeps {
   db: SupabaseClient;
   secretProvider: SecretProvider;
-}
-
-interface PostHogPayload {
-  instanceUrl: string;
-  apiKey: string;
-  projectApiKey: string;
-  projectId: string;
-}
-
-interface ResendPayload {
-  apiKey: string;
-  fromEmail: string;
-  fromName?: string;
-}
-
-async function parseBody<T>(request: Request): Promise<T | null> {
-  try {
-    return (await request.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
-function badRequest(message: string): Response {
-  return json({ error: message }, { status: 400 });
 }
 
 export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
@@ -54,8 +31,8 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
         return json({ error: "Failed to load connection status" }, { status: 500 });
       }
 
-      const posthog = posthogResult.data as { instance_url: string; project_id: string } | null;
-      const resend = resendResult.data as { from_email: string; from_name: string | null } | null;
+      const posthog = posthogResult.data;
+      const resend = resendResult.data;
 
       return json({
         data: {
@@ -74,10 +51,11 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
     },
 
     upsertPosthog: async (request: Request): Promise<Response> => {
-      const payload = await parseBody<PostHogPayload>(request);
-      if (!payload?.instanceUrl || !payload?.apiKey || !payload?.projectApiKey || !payload?.projectId) {
-        return badRequest("instanceUrl, apiKey, projectApiKey, and projectId are required");
+      const parsed = await parseJsonWithSchema(request, posthogConnectionSchema);
+      if (!parsed.ok) {
+        return parsed.response;
       }
+      const payload = parsed.value;
 
       const posthog = createPostHogClient({
         instanceUrl: payload.instanceUrl,
@@ -148,10 +126,11 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
     },
 
     upsertResend: async (request: Request): Promise<Response> => {
-      const payload = await parseBody<ResendPayload>(request);
-      if (!payload?.apiKey || !payload?.fromEmail) {
-        return badRequest("apiKey and fromEmail are required");
+      const parsed = await parseJsonWithSchema(request, resendConnectionSchema);
+      if (!parsed.ok) {
+        return parsed.response;
       }
+      const payload = parsed.value;
 
       const resend = createResendClient({ apiKey: payload.apiKey });
       const validation = await resend.validateConnection({ apiKey: payload.apiKey });

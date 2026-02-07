@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "bun run src/index.ts",
+    "dev:inngest": "bunx inngest-cli@latest dev -u http://localhost:3000/api/inngest",
     "test": "bunx vitest run",
     "test:watch": "bunx vitest",
     "test:coverage": "bunx vitest run --coverage",
     "test:unit": "bunx vitest run src/",
     "test:integration": "bunx vitest run __tests__/",
-    "test:e2e": "bunx vitest run e2e/"
+    "test:e2e": "bunx vitest run e2e/",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "format": "biome format --write ."
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
@@ -21,6 +25,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
     "@types/bun": "^1.1.15",
     "msw": "^2.7.3",
     "typescript": "^5.7.3",
