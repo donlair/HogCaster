@@ -10,8 +10,8 @@ HogCaster is a single-tenant email broadcast system that integrates PostHog coho
 
 ## Implementation Status
 
-As of **February 7, 2026**, the codebase includes implemented route handlers and modules for auth, connections, subscriptions, broadcasts, compliance preflight, Inngest send functions, webhook processing, unsubscribe handling, retention purge, and HTMX page scaffolding.  
-Remaining work is primarily readiness-focused: full e2e coverage, load/soak validation at 1M+ scale, and operational runbooks.
+As of **February 7, 2026**, the codebase includes implemented route handlers and modules for auth, connections, subscriptions, broadcasts, compliance preflight, Inngest send functions, webhook processing, unsubscribe handling, retention purge, and HTMX page scaffolding. Local Playwright E2E coverage and DB load profiling are also in place.  
+Remaining work is primarily readiness-focused: staged repeat-run validation, load/soak validation at 1M+ scale in staging, and operational runbooks/drills.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐

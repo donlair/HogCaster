@@ -28,6 +28,7 @@ As of **February 7, 2026**.
 - Webhook processing and unsubscribe handling
 - Linting via Biome and test suite via Vitest
 - Durable API rate limiting via Upstash REST (with in-memory fallback)
+- Playwright E2E suite passes locally against running app + configured secrets
 - DB-backed send-batch load profiler (`bun run test:load:db`)
 
 ## Remaining for Production Readiness

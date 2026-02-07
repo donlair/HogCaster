@@ -18,9 +18,8 @@ Completed:
 - Most of Phase 6 and Phase 7 scaffolding (webhooks, unsubscribe, retention purge, HTMX pages)
 
 In progress / remaining for production readiness:
-- Durable distributed rate limiting backend (replace in-memory default behavior)
-- Full e2e integration suite against local Supabase + Inngest dev
-- 1M+ load/soak tests and contention profiling
+- Staging e2e integration runs with repeatable pass gates
+- 1M+ load/soak tests and contention profiling in staging
 - Operational runbooks and failure drills
 - Deep retry/backoff and non-retriable error classification hardening in send worker
 

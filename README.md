@@ -2,7 +2,7 @@
 
 A single-tenant email broadcast system that connects **PostHog cohorts** to **Resend** for targeted email delivery, with **Inngest** for reliable background job orchestration.
 
-> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline foundation are implemented. Broadcast sends are now preflight-gated and use Inngest orchestrator/worker functions. Remaining work is production hardening (distributed rate limiting, full e2e, load/soak, runbooks).
+> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline foundation are implemented. Broadcast sends are preflight-gated and use Inngest orchestrator/worker functions, with Upstash-backed rate limiting and local E2E coverage in place. Remaining work is staging validation, 1M+ soak profiling, and operational runbook drills.
 
 ## Architecture
 
