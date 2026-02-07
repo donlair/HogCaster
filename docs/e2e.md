@@ -48,6 +48,9 @@ SECRET_PROVIDER=supabase_vault
 # Inngest
 INNGEST_EVENT_KEY=test
 INNGEST_SIGNING_KEY=test
+INNGEST_SEND_BATCH_CONCURRENCY=10
+INNGEST_SEND_BATCH_THROTTLE_LIMIT=5
+INNGEST_SEND_BATCH_THROTTLE_PERIOD=1s
 
 # Playwright app-flow E2E (required for e2e/app-send.e2e.spec.ts)
 E2E_APP_EMAIL=admin@example.com
@@ -118,14 +121,29 @@ Run headed mode:
 bun run test:e2e:headed
 ```
 
-## 6) Expected Behavior
+## 6) DB Load Profile (Optional)
+
+To profile real DB queue-claim contention paths:
+
+```sh
+LOAD_DB_CONFIRM=yes \
+LOAD_DB_TOTAL_SENDS=50000 \
+LOAD_DB_WORKERS=10 \
+LOAD_DB_CLAIM_LIMIT=100 \
+bun run test:load:db
+```
+
+This script creates a temporary broadcast and seed rows, runs parallel
+`claim_pending_broadcast_sends` workers, then deletes the temporary broadcast.
+
+## 7) Expected Behavior
 
 - Missing env vars: related E2E specs are skipped.
 - `e2e/resend.e2e.spec.ts`: verifies live Resend API call with test-mode address.
 - `e2e/webhook.e2e.spec.ts`: verifies Svix signature acceptance and duplicate-event detection.
 - `e2e/app-send.e2e.spec.ts`: verifies authenticated app API flow for preflight/send.
 
-## 7) Troubleshooting
+## 8) Troubleshooting
 
 - `401` on webhook E2E:
   - ensure `E2E_WEBHOOK_SECRET` equals app `RESEND_WEBHOOK_SECRET`.

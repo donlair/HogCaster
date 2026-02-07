@@ -58,6 +58,16 @@ Set these env vars to use durable Upstash-backed API rate limiting:
 
 If they are unset, the app falls back to in-memory rate limiting.
 
+### Inngest Flow Control Tuning
+
+`send-batch` flow-control defaults:
+
+- `INNGEST_SEND_BATCH_CONCURRENCY=10`
+- `INNGEST_SEND_BATCH_THROTTLE_LIMIT=5`
+- `INNGEST_SEND_BATCH_THROTTLE_PERIOD=1s`
+
+You can override these env vars per environment after load-calibration runs.
+
 ### Daily Development Commands
 
 ```sh
@@ -163,6 +173,7 @@ Run the send-batch load harness:
 
 ```sh
 bun run test:load
+bun run test:load:db
 ```
 
 Optional env overrides:
@@ -171,3 +182,16 @@ Optional env overrides:
 - `LOAD_WORKERS` (default `10`)
 - `LOAD_CLAIM_LIMIT` (default `100`, max `100`)
 - `LOAD_FAILURE_RATE` (default `0`, range `0..1`)
+
+DB-backed profile overrides:
+
+- `LOAD_DB_CONFIRM=yes` (required safety gate)
+- `LOAD_DB_TOTAL_SENDS` (default `50000`)
+- `LOAD_DB_WORKERS` (default `10`)
+- `LOAD_DB_CLAIM_LIMIT` (default `100`, max `500`)
+
+Detailed calibration report:
+
+- [Send-Batch Load Calibration](docs/load-calibration.md)
+- [Staging Readiness Checklist](docs/staging-readiness.md)
+- [Staging Readiness Report (2026-02-07)](docs/staging-readiness-report-2026-02-07.md)
