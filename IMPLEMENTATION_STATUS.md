@@ -54,3 +54,4 @@ As of **February 7, 2026**.
 - `/Users/donlair/Projects/email/docs/staging-readiness.md`
 - `/Users/donlair/Projects/email/__tests__/integration/send-pipeline.test.ts`
 - `/Users/donlair/Projects/email/docs/staging-readiness-report-2026-02-07.md`
+- `/Users/donlair/Projects/email/docs/operational-runbooks.md`

@@ -20,6 +20,8 @@ Companion template:
 
 ## 2) E2E Pass Gates
 
+Full pass gate definitions and automated runner: [Staging Pass Gates](staging-pass-gates.md)
+
 Run `bun run test:e2e:ci` in staging-configured environment.
 
 Pass criteria:
@@ -62,7 +64,7 @@ Integration test suite: `__tests__/integration/send-pipeline.test.ts` (10 tests,
 - [ ] Secret backend fallback drill executed.
 - [ ] Stuck-broadcast recovery drill executed.
 - [ ] Webhook replay/abuse drill executed.
-- [ ] On-call runbook links are available and current.
+- [ ] On-call runbook links are available and current. Runbook reference: [Operational Runbooks](operational-runbooks.md)
 
 ## 6) Rollback Criteria
 
