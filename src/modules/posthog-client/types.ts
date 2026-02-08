@@ -8,15 +8,21 @@ export interface PostHogConnectionInput {
 }
 
 export interface PostHogCohort {
-  id: string | number;
-  name?: string;
+  id: number;
+  name: string;
+  count: number | null;
+  is_static: boolean;
+  is_calculating: boolean;
+  created_at: string;
   [key: string]: unknown;
 }
 
 export interface PostHogMember {
-  distinct_id?: string;
-  email?: string;
-  properties?: Record<string, unknown>;
+  uuid: string;
+  distinct_ids: string[];
+  properties: Record<string, unknown>;
+  created_at: string;
+  is_identified: boolean;
   [key: string]: unknown;
 }
 
@@ -26,7 +32,7 @@ export interface PostHogClient {
   getCohort(cohortId: string): Promise<Result<PostHogCohort, ModuleError>>;
   getCohortMembers(
     cohortId: string,
-    page?: number
-  ): Promise<Result<{ results: PostHogMember[]; nextPage: number | null }, ModuleError>>;
+    offset?: number
+  ): Promise<Result<{ results: PostHogMember[]; nextOffset: number | null }, ModuleError>>;
   getAllCohortMembers(cohortId: string): AsyncGenerator<Result<PostHogMember, ModuleError>>;
 }

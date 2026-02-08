@@ -137,7 +137,7 @@ function createMockSupabaseClient(store: MockStore) {
             eq: (col1: string, val1: string) => ({
               eq: async (col2: string, val2: string) => {
                 const row = store.broadcasts.find(
-                  (b) => (b as Record<string, unknown>)[col1] === val1 && (b as Record<string, unknown>)[col2] === val2
+                  (b) => (b as unknown as Record<string, unknown>)[col1] === val1 && (b as unknown as Record<string, unknown>)[col2] === val2
                 );
                 if (row) {
                   Object.assign(row, patch);
@@ -242,8 +242,8 @@ function createMockSupabaseClient(store: MockStore) {
               eq: async (_col2: string, _val2: string) => {
                 const matches = store.broadcast_sends.filter(
                   (s) =>
-                    (s as Record<string, unknown>)[_col1] === _val1 &&
-                    (s as Record<string, unknown>)[_col2] === _val2
+                    (s as unknown as Record<string, unknown>)[_col1] === _val1 &&
+                    (s as unknown as Record<string, unknown>)[_col2] === _val2
                 );
                 for (const row of matches) {
                   Object.assign(row, patch);
@@ -311,11 +311,11 @@ function setupResendHandler(): ResendCallEntry[] {
   server.use(
     http.post("https://api.resend.com/emails/batch", async ({ request }) => {
       const idempotencyKey = request.headers.get("Idempotency-Key");
-      const body = (await request.json()) as { emails: Array<{ from: string; to: string; subject: string }> };
+      const emails = (await request.json()) as Array<{ from: string; to: string; subject: string }>;
 
-      callLog.push({ idempotencyKey, emails: body.emails });
+      callLog.push({ idempotencyKey, emails });
 
-      const data = body.emails.map(() => ({ id: `re_${++emailIdCounter}` }));
+      const data = emails.map(() => ({ id: `re_${++emailIdCounter}` }));
       return HttpResponse.json({ data });
     })
   );
@@ -346,7 +346,7 @@ async function runPipeline(config: PipelineConfig) {
       db: db as never,
       posthogClient: createMockPostHogClient(config.members) as never,
       subscriptionManager: createMockSubscriptionManager(config.subscribedEmails ?? null) as never,
-      enqueueBatchEvent: async (params) => {
+      enqueueBatchEvent: async (params: { broadcastId: string; batchIndex: number; runKey: string }) => {
         batchEvents.push(params);
       },
     } satisfies Record<string, unknown> as unknown as SendBroadcastDeps,
@@ -411,7 +411,13 @@ async function runPipeline(config: PipelineConfig) {
 // ---------------------------------------------------------------------------
 
 function member(email: string, distinctId?: string): PostHogMember {
-  return { email, distinct_id: distinctId ?? email };
+  return {
+    uuid: crypto.randomUUID(),
+    distinct_ids: [distinctId ?? email],
+    properties: { email },
+    created_at: new Date().toISOString(),
+    is_identified: true,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -456,11 +462,11 @@ describe("send-pipeline integration", () => {
     }
 
     // Broadcast finalized
-    expect(store.broadcasts[0]!.status).toBe("sent");
-    expect(store.broadcasts[0]!.completed_at).toBeTruthy();
+    expect(store.broadcasts[0]?.status).toBe("sent");
+    expect(store.broadcasts[0]?.completed_at).toBeTruthy();
 
     // Run completed
-    expect(store.broadcast_runs[0]!.status).toBe("completed");
+    expect(store.broadcast_runs[0]?.status).toBe("completed");
 
     // Resend calls have correct idempotency key format
     for (const call of resendCallLog) {
@@ -502,7 +508,7 @@ describe("send-pipeline integration", () => {
       expect(send.status).toBe("sent");
     }
 
-    expect(store.broadcasts[0]!.status).toBe("sent");
+    expect(store.broadcasts[0]?.status).toBe("sent");
   });
 
   it("finalization timing: broadcast stays sending after first worker, finalizes after last", async () => {
@@ -523,7 +529,7 @@ describe("send-pipeline integration", () => {
           member("d@example.com"),
         ]) as never,
         subscriptionManager: createMockSubscriptionManager() as never,
-        enqueueBatchEvent: async (params) => {
+        enqueueBatchEvent: async (params: { broadcastId: string; batchIndex: number; runKey: string }) => {
           batchEvents.push(params);
         },
       } satisfies Record<string, unknown> as unknown as SendBroadcastDeps,
@@ -545,7 +551,7 @@ describe("send-pipeline integration", () => {
           fromName: "Team",
         }),
       } satisfies Record<string, unknown> as unknown as SendBatchDeps,
-      { broadcastId: "b3", batchIndex: batchEvents[0]!.batchIndex, runKey: batchEvents[0]!.runKey, claimLimit: 2 }
+      { broadcastId: "b3", batchIndex: batchEvents[0]?.batchIndex, runKey: batchEvents[0]?.runKey, claimLimit: 2 }
     );
 
     // After first worker: 2 sent, 2 still pending → broadcast should still be "sending"
@@ -553,7 +559,7 @@ describe("send-pipeline integration", () => {
     const pendingCount = store.broadcast_sends.filter((s) => s.status === "pending").length;
     expect(sentCount).toBe(2);
     expect(pendingCount).toBe(2);
-    expect(store.broadcasts[0]!.status).toBe("sending");
+    expect(store.broadcasts[0]?.status).toBe("sending");
 
     // Drive second worker
     const workerDb2 = createMockSupabaseClient(store);
@@ -567,12 +573,12 @@ describe("send-pipeline integration", () => {
           fromName: "Team",
         }),
       } satisfies Record<string, unknown> as unknown as SendBatchDeps,
-      { broadcastId: "b3", batchIndex: batchEvents[1]!.batchIndex, runKey: batchEvents[1]!.runKey, claimLimit: 2 }
+      { broadcastId: "b3", batchIndex: batchEvents[1]?.batchIndex, runKey: batchEvents[1]?.runKey, claimLimit: 2 }
     );
 
     // Now all 4 are sent → broadcast finalized
     expect(store.broadcast_sends.every((s) => s.status === "sent")).toBe(true);
-    expect(store.broadcasts[0]!.status).toBe("sent");
+    expect(store.broadcasts[0]?.status).toBe("sent");
     expect(resendCallLog).toHaveLength(2);
   });
 
@@ -608,7 +614,7 @@ describe("send-pipeline integration", () => {
       expect(send.status).toBe("sent");
     }
 
-    expect(store.broadcasts[0]!.status).toBe("sent");
+    expect(store.broadcasts[0]?.status).toBe("sent");
   });
 
   it("empty cohort: zero sends, zero batch events, run completed", async () => {
@@ -627,7 +633,7 @@ describe("send-pipeline integration", () => {
     expect(batchEvents).toHaveLength(0);
     expect(workerResults).toHaveLength(0);
     expect(store.broadcast_sends).toHaveLength(0);
-    expect(store.broadcast_runs[0]!.status).toBe("completed");
+    expect(store.broadcast_runs[0]?.status).toBe("completed");
   });
 
   // -------------------------------------------------------------------------
@@ -672,7 +678,7 @@ describe("send-pipeline integration", () => {
     }
 
     // Broadcast stays "sending" (not finalized)
-    expect(store.broadcasts[0]!.status).toBe("sending");
+    expect(store.broadcasts[0]?.status).toBe("sending");
   });
 
   it("non-retryable idempotency error marks sends failed", async () => {
@@ -711,8 +717,8 @@ describe("send-pipeline integration", () => {
     }
 
     // No pending/processing left → broadcast finalized
-    expect(store.broadcasts[0]!.status).toBe("sent");
-    expect(store.broadcasts[0]!.completed_at).toBeTruthy();
+    expect(store.broadcasts[0]?.status).toBe("sent");
+    expect(store.broadcasts[0]?.completed_at).toBeTruthy();
   });
 
   it("onFailure handler marks processing rows failed and finalizes", async () => {
@@ -730,15 +736,15 @@ describe("send-pipeline integration", () => {
     await handleSendBatchFailure(db as never, "b8", "Function exhausted retries");
 
     // Processing rows became failed
-    expect(store.broadcast_sends.find((s) => s.id === "s3")!.status).toBe("failed");
-    expect(store.broadcast_sends.find((s) => s.id === "s4")!.status).toBe("failed");
+    expect(store.broadcast_sends.find((s) => s.id === "s3")?.status).toBe("failed");
+    expect(store.broadcast_sends.find((s) => s.id === "s4")?.status).toBe("failed");
     // Already-sent rows untouched
-    expect(store.broadcast_sends.find((s) => s.id === "s1")!.status).toBe("sent");
-    expect(store.broadcast_sends.find((s) => s.id === "s2")!.status).toBe("sent");
+    expect(store.broadcast_sends.find((s) => s.id === "s1")?.status).toBe("sent");
+    expect(store.broadcast_sends.find((s) => s.id === "s2")?.status).toBe("sent");
 
     // No pending/processing left → broadcast finalized
-    expect(store.broadcasts[0]!.status).toBe("sent");
-    expect(store.broadcasts[0]!.completed_at).toBeTruthy();
+    expect(store.broadcasts[0]?.status).toBe("sent");
+    expect(store.broadcasts[0]?.completed_at).toBeTruthy();
   });
 
   it("members with missing/invalid emails are skipped", async () => {
@@ -749,9 +755,9 @@ describe("send-pipeline integration", () => {
       store,
       members: [
         member("valid@example.com"),
-        { email: undefined as unknown as string, distinct_id: "id-no-email" },
-        { email: "", distinct_id: "id-empty" },
-        { email: "no-at-sign", distinct_id: "id-bad" },
+        { uuid: "u1", distinct_ids: ["id-no-email"], properties: {}, created_at: "", is_identified: true },
+        { uuid: "u2", distinct_ids: ["id-empty"], properties: { email: "" }, created_at: "", is_identified: true },
+        { uuid: "u3", distinct_ids: ["id-bad"], properties: { email: "no-at-sign" }, created_at: "", is_identified: true },
         member("also-valid@example.com"),
       ],
       broadcastId: "b9",
@@ -782,10 +788,10 @@ describe("send-pipeline integration", () => {
     server.use(
       http.post("https://api.resend.com/emails/batch", async ({ request }) => {
         batchCallCount++;
-        const body = (await request.json()) as { emails: Array<{ from: string; to: string; subject: string }> };
+        const emails = (await request.json()) as Array<{ from: string; to: string; subject: string }>;
 
         if (batchCallCount === 1) {
-          const data = body.emails.map(() => ({ id: `re_${++emailIdCounter}` }));
+          const data = emails.map(() => ({ id: `re_${++emailIdCounter}` }));
           return HttpResponse.json({ data });
         }
 
@@ -811,7 +817,7 @@ describe("send-pipeline integration", () => {
           member("d@example.com"),
         ]) as never,
         subscriptionManager: createMockSubscriptionManager() as never,
-        enqueueBatchEvent: async (params) => { batchEvents.push(params); },
+        enqueueBatchEvent: async (params: { broadcastId: string; batchIndex: number; runKey: string }) => { batchEvents.push(params); },
       } satisfies Record<string, unknown> as unknown as SendBroadcastDeps,
       { broadcastId: "b10", chunkSize: 10, batchSize: 2 },
     );
@@ -827,7 +833,7 @@ describe("send-pipeline integration", () => {
         appUrl: "https://app.example.com",
         loadResendConnection: async () => ({ apiKey: "rk_test", fromEmail: "team@example.com", fromName: "Team" }),
       } satisfies Record<string, unknown> as unknown as SendBatchDeps,
-      { broadcastId: "b10", batchIndex: batchEvents[0]!.batchIndex, runKey: batchEvents[0]!.runKey, claimLimit: 2 },
+      { broadcastId: "b10", batchIndex: batchEvents[0]?.batchIndex, runKey: batchEvents[0]?.runKey, claimLimit: 2 },
     );
 
     // Second batch: transient 500 → throws retryable error, sends revert to pending
@@ -838,7 +844,7 @@ describe("send-pipeline integration", () => {
         appUrl: "https://app.example.com",
         loadResendConnection: async () => ({ apiKey: "rk_test", fromEmail: "team@example.com", fromName: "Team" }),
       } satisfies Record<string, unknown> as unknown as SendBatchDeps,
-      { broadcastId: "b10", batchIndex: batchEvents[1]!.batchIndex, runKey: batchEvents[1]!.runKey, claimLimit: 2 },
+      { broadcastId: "b10", batchIndex: batchEvents[1]?.batchIndex, runKey: batchEvents[1]?.runKey, claimLimit: 2 },
     ).catch((e: unknown) => e);
 
     // Second batch threw a retryable error (generic Error, not NonRetriableError)
@@ -854,6 +860,6 @@ describe("send-pipeline integration", () => {
     expect(pendingSends).toHaveLength(2);
 
     // Broadcast stays "sending" (not finalized because pending rows remain)
-    expect(store.broadcasts[0]!.status).toBe("sending");
+    expect(store.broadcasts[0]?.status).toBe("sending");
   });
 });

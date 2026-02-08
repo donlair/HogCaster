@@ -53,7 +53,7 @@ describe("broadcast manager", () => {
       db: createMockDb({ id: "1", status: "draft" }) as never,
       posthogClient: {
         async *getAllCohortMembers() {
-          yield ok({ email: "a@example.com" });
+          yield ok({ properties: { email: "a@example.com" } });
           yield ok({ properties: { email: "b@example.com" } });
           yield err({ code: "x", message: "x" });
         }

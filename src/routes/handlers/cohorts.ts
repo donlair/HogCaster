@@ -7,11 +7,7 @@ interface CohortsHandlersDeps {
   subscriptionManager: SubscriptionManager;
 }
 
-function resolveEmail(member: { email?: string; properties?: Record<string, unknown> }): string | null {
-  if (member.email) {
-    return String(member.email);
-  }
-
+function resolveEmail(member: { properties?: Record<string, unknown> }): string | null {
   const value = member.properties?.email;
   return typeof value === "string" ? value : null;
 }

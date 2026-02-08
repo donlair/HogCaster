@@ -139,7 +139,7 @@ export function createBroadcastManager(deps: {
           return err(member.error);
         }
 
-        const email = (member.value.email ?? member.value.properties?.email) as string | undefined;
+        const email = member.value.properties?.email as string | undefined;
         if (typeof email === "string" && email.length > 0) {
           emails.push(email);
         }
