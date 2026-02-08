@@ -18,6 +18,7 @@
     "test:e2e:ci": "playwright test --reporter=line --workers=1",
     "test:e2e:install": "playwright install chromium",
     "validate:posthog": "bun run scripts/validate-posthog-schema.ts",
+    "check": "bun run typecheck && bun run lint",
     "typecheck": "bunx tsc --noEmit",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
