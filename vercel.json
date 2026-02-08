@@ -1,12 +1,35 @@
 {
-  "routes": [
+  "installCommand": "bun install",
+  "framework": null,
+  "regions": ["iad1"],
+  "functions": {
+    "api/index.ts": {
+      "runtime": "@vercel/bun",
+      "maxDuration": 30
+    },
+    "api/inngest.ts": {
+      "runtime": "@vercel/bun",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
     {
-      "src": "/api/inngest",
-      "dest": "/api/inngest.ts"
+      "source": "/api/inngest",
+      "destination": "/api/inngest.ts"
     },
     {
-      "src": "/(.*)",
-      "dest": "/api/index.ts"
+      "source": "/(.*)",
+      "destination": "/api/index.ts"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
     }
   ]
 }

@@ -17,6 +17,8 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ci": "playwright test --reporter=line --workers=1",
     "test:e2e:install": "playwright install chromium",
+    "validate:posthog": "bun run scripts/validate-posthog-schema.ts",
+    "typecheck": "bunx tsc --noEmit",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write ."
@@ -24,6 +26,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
     "inngest": "^3.39.0",
+    "isomorphic-dompurify": "^3.0.0-rc.2",
     "marked": "^15.0.7",
     "resend": "^4.1.2",
     "svix": "^1.59.0",

@@ -22,7 +22,7 @@ export async function handleInngestRequest(
     return new Response("Not Found", { status: 404 });
   }
 
-  if (request.method !== "PUT" && request.method !== "POST") {
+  if (request.method !== "GET" && request.method !== "PUT" && request.method !== "POST") {
     return new Response("Method Not Allowed", { status: 405 });
   }
 

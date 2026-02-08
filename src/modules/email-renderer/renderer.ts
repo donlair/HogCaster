@@ -1,3 +1,4 @@
+import DOMPurify from "isomorphic-dompurify";
 import { marked } from "marked";
 import type { RenderBroadcast, RenderedEmail, RenderRecipient } from "./types";
 
@@ -13,10 +14,7 @@ function escapeHtml(value: string): string {
 }
 
 function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/javascript:/gi, "")
-    .replace(/on\w+\s*=\s*"[^"]*"/gi, "");
+  return DOMPurify.sanitize(html);
 }
 
 export function markdownToHtml(markdown: string): string {

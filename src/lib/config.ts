@@ -1,11 +1,14 @@
 import { z } from "zod";
 
+const httpUrlScheme = (url: string) => /^https?:\/\//.test(url);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  APP_URL: z.string().url(),
+  APP_URL: z.string().url().refine(httpUrlScheme, "Must be http or https"),
   SUPABASE_URL: z.string().url(),
   SUPABASE_ANON_KEY: z.string().min(1),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1)
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  CSRF_SECRET: z.string().min(1).default("dev-csrf-secret")
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

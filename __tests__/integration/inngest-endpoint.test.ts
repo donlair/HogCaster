@@ -2,8 +2,18 @@ import { handleInngestRequest } from "@/inngest";
 
 describe("inngest endpoint", () => {
   it("rejects unsupported methods", async () => {
-    const response = await handleInngestRequest(new Request("http://localhost/api/inngest", { method: "GET" }));
+    const response = await handleInngestRequest(new Request("http://localhost/api/inngest", { method: "DELETE" }));
     expect(response.status).toBe(405);
+  });
+
+  it("allows GET for introspection", async () => {
+    const stub = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const response = await handleInngestRequest(
+      new Request("http://localhost/api/inngest", { method: "GET" }),
+      stub
+    );
+    expect(stub).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(200);
   });
 
   it("rejects wrong path", async () => {

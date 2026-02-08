@@ -14,6 +14,17 @@ describe("email renderer", () => {
     expect(html).not.toContain("<script");
   });
 
+  it("strips iframes, svg/onload, and single-quoted event handlers", () => {
+    const iframe = markdownToHtml('<iframe src="https://evil.com"></iframe>');
+    expect(iframe).not.toContain("<iframe");
+
+    const svg = markdownToHtml('<svg onload="alert(1)">');
+    expect(svg).not.toContain("onload");
+
+    const singleQuote = markdownToHtml("<div onmouseover='alert(1)'>hover</div>");
+    expect(singleQuote).not.toContain("onmouseover");
+  });
+
   it("escapes template values by default", () => {
     const output = renderTemplate("Hello {{name}}", { name: '<img src=x onerror=1>' });
     expect(output).toContain("&lt;img");

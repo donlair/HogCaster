@@ -5,7 +5,9 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "frame-ancestors 'none'"
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "base-uri 'self'"
 ].join("; ");
 
 export const securityHeadersMiddleware: Middleware = async (_request, next) => {

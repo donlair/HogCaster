@@ -15,12 +15,19 @@ describe("security middleware", () => {
 
     expect(blocked.status).toBe(403);
 
+    // Get a properly signed CSRF cookie from a GET request
+    const getResponse = await handler(new Request("http://localhost/api/anything"));
+    const setCookie = getResponse.headers.get("set-cookie") ?? "";
+    const cookieMatch = setCookie.match(/csrf_token=([^;]+)/);
+    const cookieValue = decodeURIComponent(cookieMatch?.[1] ?? "");
+    const token = cookieValue.split(".")[0];
+
     const allowed = await handler(
       new Request("http://localhost/api/anything", {
         method: "POST",
         headers: {
-          cookie: "csrf_token=abc123",
-          "x-csrf-token": "abc123"
+          cookie: `csrf_token=${encodeURIComponent(cookieValue)}`,
+          "x-csrf-token": token
         }
       })
     );

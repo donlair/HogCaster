@@ -27,17 +27,56 @@ function parseCookieValue(cookieHeader: string | null, name: string): string | n
   return null;
 }
 
-function upsertCsrfCookie(headers: Headers, token: string): void {
-  const value = `${CSRF_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; SameSite=Lax`;
-  headers.append("set-cookie", value);
+async function hmacSign(secret: string, data: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(data));
+  return Array.from(new Uint8Array(signature))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function hmacVerify(secret: string, data: string, signature: string): Promise<boolean> {
+  const expected = await hmacSign(secret, data);
+  if (expected.length !== signature.length) {
+    return false;
+  }
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i++) {
+    mismatch |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  }
+  return mismatch === 0;
+}
+
+function buildCookieValue(token: string, signature: string, isProduction: boolean): string {
+  const parts = [
+    `${CSRF_COOKIE_NAME}=${encodeURIComponent(`${token}.${signature}`)}`,
+    "Path=/",
+    "SameSite=Lax",
+    "HttpOnly"
+  ];
+  if (isProduction) {
+    parts.push("Secure");
+  }
+  return parts.join("; ");
 }
 
 export function createCsrfMiddleware(options?: {
   isProtectedPath?: (path: string) => boolean;
+  csrfSecret?: string;
+  nodeEnv?: string;
 }): Middleware {
   const isProtectedPath =
     options?.isProtectedPath ??
     ((path: string) => path.startsWith("/api/") && !path.startsWith("/api/auth/") && !path.startsWith("/api/webhooks/"));
+  const csrfSecret = options?.csrfSecret ?? (process.env.CSRF_SECRET || "insecure-dev-csrf-secret");
+  const isProduction = (options?.nodeEnv ?? process.env.NODE_ENV) === "production";
 
   return async (request, next) => {
     const url = new URL(request.url);
@@ -45,7 +84,25 @@ export function createCsrfMiddleware(options?: {
 
     if (!SAFE_METHODS.has(request.method) && isProtectedPath(url.pathname)) {
       const csrfHeader = request.headers.get(CSRF_HEADER_NAME);
-      if (!csrfCookie || !csrfHeader || csrfCookie !== csrfHeader) {
+
+      if (!csrfCookie || !csrfHeader) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      const dotIndex = csrfCookie.indexOf(".");
+      if (dotIndex < 0) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      const cookieToken = csrfCookie.slice(0, dotIndex);
+      const cookieSignature = csrfCookie.slice(dotIndex + 1);
+
+      if (csrfHeader !== cookieToken) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      const valid = await hmacVerify(csrfSecret, cookieToken, cookieSignature);
+      if (!valid) {
         return new Response("Forbidden", { status: 403 });
       }
     }
@@ -55,8 +112,10 @@ export function createCsrfMiddleware(options?: {
       return response;
     }
 
+    const token = crypto.randomUUID();
+    const signature = await hmacSign(csrfSecret, token);
     const headers = new Headers(response.headers);
-    upsertCsrfCookie(headers, crypto.randomUUID());
+    headers.append("set-cookie", buildCookieValue(token, signature, isProduction));
 
     return new Response(response.body, {
       status: response.status,
