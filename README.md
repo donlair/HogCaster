@@ -2,7 +2,7 @@
 
 A single-tenant email broadcast system that connects **PostHog cohorts** to **Resend** for targeted email delivery, with **Inngest** for reliable background job orchestration.
 
-> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline are implemented with full error-path hardening. Broadcast sends are preflight-gated and use Inngest orchestrator/worker functions with `RetryAfterError`/`NonRetriableError` classification, `onFailure` dead-letter handling, and bulk RPC updates. All error catch paths include diagnostic logging (no silent failures). Integration test suite covers 10 scenarios (happy-path + error/edge cases). Operational runbooks and staging pass gate definitions are documented. Remaining work is staging validation, 1M+ soak profiling, and operational drills.
+> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline are feature-complete with full error-path hardening. CI/CD pipeline (GitHub Actions) passes end-to-end: `bun run typecheck` (0 errors), `bun run lint` (0 errors), and `bun run test` (125 tests, 34 files) all green. Vercel config is hardened with `@vercel/bun` runtime, security headers, and rewrites. Environment validation and post-deployment smoke tests are in place. Remaining work is staging validation (E2E pass gates, 1M+ soak profiling) and operational drills.
 
 ## Architecture
 
@@ -72,6 +72,7 @@ You can override these env vars per environment after load-calibration runs.
 
 ```sh
 bun install
+bun run typecheck
 bun run lint
 bun run test
 bun run test:e2e
@@ -109,8 +110,17 @@ The Inngest dev server syncs functions from:
 - Diagnostic logging in all error catch paths (no silent failures)
 - `APP_URL` required at runtime (prevents broken unsubscribe links)
 - Secret provider unit tests (Vault + encrypted DB fallback)
+- Middleware unit tests (auth, security-headers, CORS, CSRF)
 - Operational runbooks for secret outage, rotation, stuck broadcasts, webhook abuse
 - Staging pass gate definitions with automated gate runner script
+
+### CI/CD and Deployment
+
+- **GitHub Actions** (`.github/workflows/ci.yml`): quality (lint + typecheck) then test jobs — all passing
+- **TypeScript typecheck**: `bun run typecheck` via `tsc --noEmit` (0 errors)
+- **Environment validation**: `scripts/validate-env.sh` checks 8 required env vars
+- **Post-deployment smoke tests**: `scripts/smoke-test.sh` runs 4 HTTP checks (health, auth, webhook, static)
+- **Vercel config**: hardened `vercel.json` with `@vercel/bun` runtime, `maxDuration: 30`, rewrites, edge security headers
 
 ## Database Migrations
 

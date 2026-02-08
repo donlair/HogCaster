@@ -13,7 +13,7 @@ As of **February 7, 2026**.
 | 5. Send Pipeline (1M+ Ready) | Done (Core) | Streaming orchestrator, claim-based worker, retry hardening (RetryAfterError, NonRetriableError, onFailure), bulk RPC, 10-test integration suite, and APP_URL validation complete. |
 | 6. Tracking, Webhooks, Retention | Done (Core) | Webhook processor, event forwarding, unsubscribe flow, and retention purge function implemented. |
 | 7. UI (HTMX) | Done (Scaffold) | Core pages/routes exist; functional coverage is present, but UX polish remains optional. |
-| 8. Integration, Scale, Readiness | In Progress | Local E2E, DB load profiling, operational runbooks, and staging pass gates are in place; staging e2e runs, soak validation, and drill execution remain. |
+| 8. Integration, Scale, Readiness | In Progress | CI/CD pipeline passes end-to-end (typecheck 0 errors, lint 0 errors, 125 tests passing). Env validation, smoke tests, hardened vercel.json, and middleware unit tests in place. Local E2E, DB load profiling, operational runbooks, and staging pass gates are in place; staging e2e runs, soak validation, and drill execution remain. |
 
 ## What Is Working Now
 
@@ -26,7 +26,7 @@ As of **February 7, 2026**.
   - `send-batch` (claim-based send processing)
   - `purge-expired-data` (retention)
 - Webhook processing and unsubscribe handling
-- Linting via Biome and test suite via Vitest
+- Linting via Biome (0 errors), TypeScript typecheck via `tsc --noEmit` (0 errors), and test suite via Vitest (125 tests, 34 files) — CI/CD pipeline passes end-to-end
 - Durable API rate limiting via Upstash REST (with in-memory fallback)
 - Error classification in send worker:
   - `RetryAfterError` for 429 rate limits (respects `retry-after` header)
@@ -40,12 +40,18 @@ As of **February 7, 2026**.
 - Diagnostic logging in all error catch paths (no more silent failures)
 - `APP_URL` required at runtime — prevents broken unsubscribe links in production
 - Secret provider unit tests (Vault + encrypted DB fallback)
+- Middleware unit tests (auth, security-headers, CORS, CSRF)
+- CI/CD pipeline (GitHub Actions) with quality and test jobs
+- Environment validation script (`scripts/validate-env.sh`)
+- Post-deployment smoke test script (`scripts/smoke-test.sh`)
+- Hardened `vercel.json` with `@vercel/bun` runtime, rewrites, and edge security headers
 
 ## Remaining for Production Readiness
 
-1. Staging end-to-end integration flow with real local-equivalent dependencies and repeatable pass criteria.
-2. 1M+ soak validation and contention profiling for queue claims and DB hotspots in staging.
-3. Operational drill execution (runbooks are documented in `docs/operational-runbooks.md`; tabletop walkthroughs remain).
+1. ~~Fix pre-existing typecheck errors and lint errors.~~ **Done** — all 28 typecheck errors and 20 lint errors resolved; CI/CD passes end-to-end.
+2. Staging end-to-end integration flow with real local-equivalent dependencies and repeatable pass criteria.
+3. 1M+ soak validation and contention profiling for queue claims and DB hotspots in staging.
+4. Operational drill execution (runbooks are documented in `docs/operational-runbooks.md`; tabletop walkthroughs remain).
 
 ## References
 

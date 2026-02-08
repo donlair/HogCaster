@@ -17,10 +17,10 @@ describe("processBroadcastBatch", () => {
     globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
       if (String(_url).endsWith("/emails/batch")) {
         idempotencyKey = String(new Headers(init?.headers).get("Idempotency-Key") ?? "");
-        const body = JSON.parse(String(init?.body ?? "{}")) as { emails: unknown[] };
+        const emails = JSON.parse(String(init?.body ?? "[]")) as unknown[];
         return new Response(
           JSON.stringify({
-            data: body.emails.map((_, index) => ({ id: `re_${index + 1}` }))
+            data: emails.map((_, index) => ({ id: `re_${index + 1}` }))
           }),
           { status: 200, headers: { "content-type": "application/json" } }
         );
@@ -30,7 +30,7 @@ describe("processBroadcastBatch", () => {
         status: 200,
         headers: { "content-type": "application/json" }
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const db = {
       rpc: async (name: string, args: Record<string, unknown>) => {
@@ -225,7 +225,7 @@ describe("processBroadcastBatch", () => {
         status: 200,
         headers: { "content-type": "application/json" },
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const db = {
       rpc: async () => ({
@@ -316,7 +316,7 @@ describe("processBroadcastBatch", () => {
         status: 200,
         headers: { "content-type": "application/json" },
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const db = {
       rpc: async () => ({
@@ -410,7 +410,7 @@ describe("processBroadcastBatch", () => {
         status: 200,
         headers: { "content-type": "application/json" },
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const db = {
       rpc: async () => ({
@@ -503,7 +503,7 @@ describe("processBroadcastBatch", () => {
         status: 200,
         headers: { "content-type": "application/json" },
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     const db = {
       rpc: async () => ({
@@ -625,7 +625,7 @@ describe("processBroadcastBatch", () => {
         status: 200,
         headers: { "content-type": "application/json" },
       });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
 
     function buildDbMock() {
       return {

@@ -6,6 +6,22 @@ See also: [Staging Readiness Checklist](staging-readiness.md) for the full pre-p
 
 ---
 
+## Gate 0: Quality Checks (CI Pre-Gate)
+
+**Commands:**
+```sh
+bun run typecheck
+bun run lint
+```
+
+**Pass criteria:**
+- TypeScript compiles without errors (`tsc --noEmit` exits 0)
+- Biome lint passes with 0 errors
+
+**Note:** These run automatically in GitHub Actions CI (`quality` job). Pre-existing errors in test files need to be resolved before this gate fully passes.
+
+---
+
 ## Gate 1: Unit & Integration Tests
 
 **Command:**
@@ -15,7 +31,7 @@ bun run test
 
 **Pass criteria:**
 - 0 test failures
-- All test suites exit with code 0
+- All test suites exit with code 0 (currently 125 tests, 34 files)
 
 ---
 
@@ -66,6 +82,18 @@ Use `scripts/staging-gates.sh` to run gates 1-3 automatically:
 ```
 
 The script exits non-zero on any gate failure and prints a summary.
+
+### Pre-Deployment Scripts
+
+Before deployment, validate environment and run smoke tests:
+
+```sh
+# Validate all required env vars are set
+scripts/validate-env.sh
+
+# Post-deployment smoke tests (4 HTTP checks)
+scripts/smoke-test.sh https://your-app-url.com
+```
 
 ---
 

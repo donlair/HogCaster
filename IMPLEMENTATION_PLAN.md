@@ -40,6 +40,27 @@ Previously documented:
 - Operational runbooks (`docs/operational-runbooks.md`): secret outage/fallback, rotation, stuck broadcast recovery, webhook abuse
 - Staging pass gate definitions (`docs/staging-pass-gates.md`): automated gate runner, go/no-go matrix, failure protocol
 
+Recently completed (production readiness):
+- `bun run typecheck` script added to package.json (`bunx tsc --noEmit`)
+- GitHub Actions CI/CD pipeline (`.github/workflows/ci.yml`): quality (lint + typecheck) → test with dummy env vars
+- Environment validation script (`scripts/validate-env.sh`): checks 8 required env vars
+- Post-deployment smoke tests (`scripts/smoke-test.sh`): 4 HTTP checks (health 200, auth 401, webhook 401, static 200)
+- Hardened `vercel.json`: `@vercel/bun` runtime, `maxDuration: 30`, rewrites (not legacy routes), inngest function config, edge security headers
+- Middleware unit tests: auth (4 tests), security-headers (2), CORS (3), CSRF (6) — 15 new tests
+- Total test suite: 125 tests across 34 files, all passing
+
+Recently completed (CI/CD unblock):
+- Fixed all 28 pre-existing typecheck errors and 20 lint errors:
+  - Non-null assertions (`!.`) replaced with optional chaining (`?.`) in `send-pipeline.test.ts`
+  - Fetch mock casts fixed with `as unknown as typeof fetch` intermediate cast (send-batch, checker, rate-limit tests)
+  - `BroadcastRow`/`BroadcastSendRow` to `Record<string, unknown>` casts fixed with `as unknown` intermediate
+  - Implicit `any` on `params` callbacks typed explicitly
+  - Missing `preflight` handler added to `happy-path.test.ts` mock
+  - `purge-expired-data.ts`: fixed `.select()` arg count after `.delete()`, separated `cron` into trigger arg for `createFunction`
+  - `encrypted-db-provider.ts`: `Uint8Array` cast for `crypto.subtle.importKey` compatibility
+  - `send-batch.ts`: throttle period string cast to Inngest literal type
+- CI/CD pipeline now passes end-to-end: typecheck (0 errors), lint (0 errors), tests (125/125)
+
 Remaining for production readiness:
 - Staging e2e integration runs against pass gates
 - 1M+ load/soak tests and contention profiling in staging

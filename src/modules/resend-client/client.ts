@@ -133,7 +133,7 @@ export function createResendClient(connection: ResendConnectionInput): ResendCli
         "/emails/batch",
         {
           method: "POST",
-          body: JSON.stringify({ emails: input.emails })
+          body: JSON.stringify(input.emails)
         },
         extraHeaders
       );

@@ -10,8 +10,27 @@ Reference checklist:
 
 - Decision: `PENDING`
 - Reviewer:
-- Environment:
-- Notes:
+- Environment: local (macOS, Bun)
+- Notes: Production readiness artifacts created. Gate 1 (unit/integration tests) passes. Typecheck and lint have pre-existing errors in test files (not new code). Gates 2-3 require staging infra (Playwright browsers, database).
+
+## Production Readiness Artifacts Added
+
+| Artifact | Status | Notes |
+|---|---|---|
+| `bun run typecheck` script | ADDED | Pre-existing type errors in test files (vitest mock types, inngest throttle period literal) |
+| `.github/workflows/ci.yml` | ADDED | quality (lint+typecheck) → test pipeline |
+| `scripts/validate-env.sh` | ADDED | Checks 8 required env vars |
+| `scripts/smoke-test.sh` | ADDED | 4 HTTP checks: health, auth, webhook, static |
+| `vercel.json` (hardened) | UPDATED | @vercel/bun runtime, rewrites, security headers, inngest function config |
+| Middleware unit tests (4 new) | ADDED | auth, security-headers, cors, csrf — 15 new test cases |
+
+## Gate 1 Results
+
+| Suite | Files | Tests | Result |
+|---|---:|---:|---|
+| Unit tests | 20 | 82 | PASS |
+| Integration tests | 14 | 43 | PASS |
+| **Total** | **34** | **125** | **PASS** |
 
 ## 1) Environment Baseline
 

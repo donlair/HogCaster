@@ -28,7 +28,7 @@ async function importAesKey(base64Key: string): Promise<CryptoKey> {
     throw new Error("SECRET_ENCRYPTION_KEY must be base64-encoded 32-byte key");
   }
 
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return crypto.subtle.importKey("raw", raw as unknown as ArrayBuffer, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
 async function encrypt(plainText: string, key: CryptoKey): Promise<string> {

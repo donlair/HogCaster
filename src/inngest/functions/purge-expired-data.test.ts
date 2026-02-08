@@ -10,7 +10,7 @@ describe("purgeExpiredData", () => {
           lt: (column: string, cutoff: string) => {
             calls.push({ table, column, cutoff });
             return {
-              select: async () => ({ count: table === "broadcast_sends" ? 3 : table === "webhook_events" ? 2 : 1 })
+              select: async () => ({ data: Array(table === "broadcast_sends" ? 3 : table === "webhook_events" ? 2 : 1).fill({ id: "x" }) })
             };
           }
         })

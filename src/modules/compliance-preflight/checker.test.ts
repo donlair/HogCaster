@@ -93,7 +93,7 @@ describe("compliance preflight", () => {
         status: 200,
         headers: { "content-type": "application/json" }
       })
-    ) as typeof fetch;
+    ) as unknown as typeof fetch;
 
     const preflight = createCompliancePreflight({
       db: db as never,
@@ -129,7 +129,7 @@ describe("compliance preflight", () => {
       }
     });
 
-    globalThis.fetch = vi.fn(async () => new Response("{}", { status: 500 })) as typeof fetch;
+    globalThis.fetch = vi.fn(async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
 
     const preflight = createCompliancePreflight({
       db: db as never,

@@ -14,23 +14,23 @@ export async function purgeExpiredData(db: SupabaseClient, now: Date = new Date(
   const softBounceCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
   const [broadcastResult, webhookResult, softBounceResult] = await Promise.all([
-    db.from("broadcast_sends").delete().lt("created_at", broadcastCutoff).select("id", { count: "exact" }),
-    db.from("webhook_events").delete().lt("processed_at", webhookCutoff).select("id", { count: "exact" }),
-    db.from("soft_bounces").delete().lt("bounced_at", softBounceCutoff).select("id", { count: "exact" })
+    db.from("broadcast_sends").delete().lt("created_at", broadcastCutoff).select("id"),
+    db.from("webhook_events").delete().lt("processed_at", webhookCutoff).select("id"),
+    db.from("soft_bounces").delete().lt("bounced_at", softBounceCutoff).select("id")
   ]);
 
   return {
-    broadcast_sends: broadcastResult.count ?? 0,
-    webhook_events: webhookResult.count ?? 0,
-    soft_bounces: softBounceResult.count ?? 0
+    broadcast_sends: broadcastResult.data?.length ?? 0,
+    webhook_events: webhookResult.data?.length ?? 0,
+    soft_bounces: softBounceResult.data?.length ?? 0
   };
 }
 
 export const purgeExpiredDataFunction = inngest.createFunction(
   {
     id: "purge-expired-data",
-    cron: "0 3 * * *"
   },
+  { cron: "0 3 * * *" },
   async () => {
     const db = createDbClient();
     const purged = await purgeExpiredData(db);

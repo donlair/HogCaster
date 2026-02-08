@@ -39,7 +39,7 @@ function getSendBatchFlowControl() {
   return {
     concurrencyLimit: parsePositiveInt(process.env.INNGEST_SEND_BATCH_CONCURRENCY, 10),
     throttleLimit: parsePositiveInt(process.env.INNGEST_SEND_BATCH_THROTTLE_LIMIT, 5),
-    throttlePeriod: process.env.INNGEST_SEND_BATCH_THROTTLE_PERIOD?.trim() || "1s"
+    throttlePeriod: (process.env.INNGEST_SEND_BATCH_THROTTLE_PERIOD?.trim() || "1s") as `${number}s`
   };
 }
 

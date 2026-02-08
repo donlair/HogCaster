@@ -25,7 +25,8 @@ describe("happy path integration", () => {
       remove: vi.fn(async () => new Response(null, { status: 204 })),
       preview: vi.fn(async () => new Response(JSON.stringify({ data: { html: "<p>preview</p>" } }), { status: 200 })),
       stats: vi.fn(async () => new Response(JSON.stringify({ data: { sent: 0 } }), { status: 200 })),
-      send: vi.fn(async () => new Response(JSON.stringify({ data: { id: "b1", status: "sending" } }), { status: 202 }))
+      send: vi.fn(async () => new Response(JSON.stringify({ data: { id: "b1", status: "sending" } }), { status: 202 })),
+      preflight: vi.fn(async () => new Response(JSON.stringify({ data: { passed: true } }), { status: 200 }))
     };
 
     const webhooksHandlers = {
