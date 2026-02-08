@@ -32,6 +32,11 @@ Usage:
   process.exit(1);
 }
 
+// After the guard above, these are guaranteed to be strings
+const apiKey = POSTHOG_API_KEY;
+const instanceUrl = POSTHOG_INSTANCE_URL;
+const projectId = POSTHOG_PROJECT_ID;
+
 // ── Zod schemas for real PostHog API shapes ─────────────────────────────────
 
 const PostHogCohortApiSchema = z
@@ -110,7 +115,7 @@ function compareFields(
   console.log(`  API fields:      ${apiKeys.join(", ")}`);
 
   if (inApiNotInType.length > 0) {
-    console.log(`\n  ⚠ Fields in API but NOT in TS type:`);
+    console.log("\n  ⚠ Fields in API but NOT in TS type:");
     for (const key of inApiNotInType) {
       const val = apiSample[key];
       const inferredType =
@@ -118,16 +123,16 @@ function compareFields(
       console.log(`    + ${key}: ${inferredType} (sample: ${JSON.stringify(val)?.slice(0, 80)})`);
     }
   } else {
-    console.log(`\n  ✓ No extra API fields missing from TS type.`);
+    console.log("\n  ✓ No extra API fields missing from TS type.");
   }
 
   if (inTypeNotInApi.length > 0) {
-    console.log(`\n  ⚠ Fields in TS type but NOT in API response:`);
+    console.log("\n  ⚠ Fields in TS type but NOT in API response:");
     for (const key of inTypeNotInApi) {
       console.log(`    - ${key}: ${tsFields[key]}`);
     }
   } else {
-    console.log(`\n  ✓ All TS type fields present in API response.`);
+    console.log("\n  ✓ All TS type fields present in API response.");
   }
 }
 
@@ -173,10 +178,10 @@ function checkNamingMismatches(apiSample: Record<string, unknown>) {
 // ── Main ────────────────────────────────────────────────────────────────────
 
 async function rawFetch(path: string): Promise<unknown> {
-  const base = POSTHOG_INSTANCE_URL!.replace(/\/$/, "");
+  const base = instanceUrl.replace(/\/$/, "");
   const res = await fetch(`${base}${path}`, {
     headers: {
-      Authorization: `Bearer ${POSTHOG_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
   });
@@ -188,10 +193,10 @@ async function rawFetch(path: string): Promise<unknown> {
 
 async function main() {
   const client = createPostHogClient({
-    instanceUrl: POSTHOG_INSTANCE_URL!,
-    apiKey: POSTHOG_API_KEY!,
+    instanceUrl,
+    apiKey,
     projectApiKey: "",
-    projectId: POSTHOG_PROJECT_ID!,
+    projectId,
   });
 
   // ── Cohorts ─────────────────────────────────────────────────────────────
@@ -199,8 +204,8 @@ async function main() {
   section("COHORTS");
 
   subsection("Endpoint discovery");
-  const environmentsPath = `/api/environments/${POSTHOG_PROJECT_ID}/cohorts?limit=100`;
-  const projectsPath = `/api/projects/${POSTHOG_PROJECT_ID}/cohorts?limit=100`;
+  const environmentsPath = `/api/environments/${projectId}/cohorts?limit=100`;
+  const projectsPath = `/api/projects/${projectId}/cohorts?limit=100`;
 
   let rawCohorts: unknown;
   let cohortsEndpoint: string;
@@ -209,21 +214,21 @@ async function main() {
   try {
     rawCohorts = await rawFetch(projectsPath);
     cohortsEndpoint = projectsPath;
-    console.log(`  ✓ /api/projects/ endpoint works`);
+    console.log("  ✓ /api/projects/ endpoint works");
   } catch {
     rawCohorts = await rawFetch(environmentsPath);
     cohortsEndpoint = environmentsPath;
-    console.log(`  ✓ /api/environments/ endpoint works`);
+    console.log("  ✓ /api/environments/ endpoint works");
   }
 
   // Also test the other endpoint to see if the client's endpoint works
   subsection("Client endpoint check");
   const clientCohorts = await client.listCohorts();
   if (!clientCohorts.ok) {
-    console.log(`  ⚠ client.listCohorts() FAILED (uses /api/environments/)`);
+    console.log("  ⚠ client.listCohorts() FAILED (uses /api/environments/)");
     console.log(`    Error: ${clientCohorts.error.message}`);
     console.log(`    Working endpoint: ${cohortsEndpoint}`);
-    console.log(`    → client.ts needs to use /api/projects/ for cohorts`);
+    console.log("    → client.ts needs to use /api/projects/ for cohorts");
   } else {
     console.log(`  ✓ client.listCohorts() returned ${clientCohorts.value.length} cohort(s)`);
   }
@@ -265,7 +270,7 @@ async function main() {
   }
 
   subsection("Raw API response");
-  const rawMembersPath = `/api/projects/${POSTHOG_PROJECT_ID}/cohorts/${cohortId}/persons?limit=100&offset=0`;
+  const rawMembersPath = `/api/projects/${projectId}/cohorts/${cohortId}/persons?limit=100&offset=0`;
   const rawMembers = await rawFetch(rawMembersPath);
   const memberListParse = listResponseSchema(PostHogPersonApiSchema).safeParse(rawMembers);
 
