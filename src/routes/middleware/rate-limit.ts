@@ -56,7 +56,7 @@ export class UpstashRateLimitStore implements RateLimitStore {
       body: JSON.stringify([
         ["INCR", key],
         ["PTTL", key],
-        ["EXPIRE", key, String(ttlSeconds), "NX"]
+        ["EXPIRE", key, String(ttlSeconds)]
       ])
     });
 

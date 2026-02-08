@@ -12,7 +12,7 @@ describe("posthog client", () => {
 
   it("validates connection", async () => {
     server.use(
-      http.get("https://us.posthog.com/api/environments/:projectId/cohorts", () => {
+      http.get("https://us.posthog.com/api/projects/:projectId/cohorts", () => {
         return HttpResponse.json({ results: [] });
       })
     );
@@ -29,9 +29,9 @@ describe("posthog client", () => {
 
   it("lists cohorts", async () => {
     server.use(
-      http.get("https://us.posthog.com/api/environments/:projectId/cohorts", () => {
+      http.get("https://us.posthog.com/api/projects/:projectId/cohorts", () => {
         return HttpResponse.json({
-          results: [{ id: "a", name: "A" }]
+          results: [{ id: 1, name: "A", count: 10, is_static: true, is_calculating: false, created_at: "2024-01-01" }]
         });
       })
     );
@@ -41,25 +41,25 @@ describe("posthog client", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value).toHaveLength(1);
-      expect(result.value[0]?.id).toBe("a");
+      expect(result.value[0]?.id).toBe(1);
     }
   });
 
-  it("iterates cohort members across pages", async () => {
+  it("iterates cohort members across pages using offset-based pagination", async () => {
     server.use(
       http.get("https://us.posthog.com/api/projects/:projectId/cohorts/:cohortId/persons", ({ request }) => {
         const url = new URL(request.url);
-        const page = url.searchParams.get("page");
+        const offset = url.searchParams.get("offset");
 
-        if (page === "1") {
+        if (offset === "0" || offset === null) {
           return HttpResponse.json({
-            results: [{ distinct_id: "d1" }],
-            next: "https://us.posthog.com/api/projects/123/cohorts/abc/persons?page=2"
+            results: [{ distinct_ids: ["d1"], properties: { email: "a@b.com" } }],
+            next: "https://us.posthog.com/api/projects/123/cohorts/abc/persons?limit=100&offset=100"
           });
         }
 
         return HttpResponse.json({
-          results: [{ distinct_id: "d2" }],
+          results: [{ distinct_ids: ["d2"], properties: { email: "c@d.com" } }],
           next: null
         });
       })
@@ -69,8 +69,8 @@ describe("posthog client", () => {
 
     for await (const item of client.getAllCohortMembers("abc")) {
       expect(item.ok).toBe(true);
-      if (item.ok && item.value.distinct_id) {
-        collected.push(item.value.distinct_id);
+      if (item.ok && item.value.distinct_ids?.[0]) {
+        collected.push(item.value.distinct_ids[0]);
       }
     }
 

@@ -44,11 +44,9 @@ function normalizeEmail(value: string): string {
 
 function asCandidate(member: PostHogMember): Candidate | null {
   const rawEmail =
-    typeof member.email === "string"
-      ? member.email
-      : typeof member.properties?.email === "string"
-        ? (member.properties.email as string)
-        : null;
+    typeof member.properties?.email === "string"
+      ? (member.properties.email as string)
+      : null;
 
   if (!rawEmail) {
     return null;
@@ -59,10 +57,9 @@ function asCandidate(member: PostHogMember): Candidate | null {
     return null;
   }
 
+  const firstId = member.distinct_ids?.[0];
   const posthogDistinctId =
-    typeof member.distinct_id === "string" && member.distinct_id.length > 0
-      ? member.distinct_id
-      : null;
+    typeof firstId === "string" && firstId.length > 0 ? firstId : null;
 
   return { email, posthogDistinctId };
 }

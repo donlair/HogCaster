@@ -20,7 +20,7 @@ describe("UpstashRateLimitStore", () => {
         ]),
         { status: 200, headers: { "content-type": "application/json" } }
       )
-    ) as typeof fetch;
+    ) as unknown as typeof fetch;
 
     const store = new UpstashRateLimitStore(
       "https://example.upstash.io",
@@ -47,7 +47,7 @@ describe("UpstashRateLimitStore", () => {
         ]),
         { status: 200, headers: { "content-type": "application/json" } }
       )
-    ) as typeof fetch;
+    ) as unknown as typeof fetch;
 
     const store = new UpstashRateLimitStore(
       "https://example.upstash.io",

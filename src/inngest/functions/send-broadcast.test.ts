@@ -1,7 +1,7 @@
 import { orchestrateBroadcastSend } from "./send-broadcast";
 
 function createMember(email: string) {
-  return { ok: true as const, value: { email } };
+  return { ok: true as const, value: { distinct_ids: [email], properties: { email } } };
 }
 
 describe("orchestrateBroadcastSend", () => {

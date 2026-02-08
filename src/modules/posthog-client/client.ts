@@ -1,141 +1,183 @@
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type {
-  PostHogClient,
-  PostHogCohort,
-  PostHogConnectionInput,
-  PostHogMember
+	PostHogClient,
+	PostHogCohort,
+	PostHogConnectionInput,
+	PostHogMember,
 } from "./types";
 
 function joinUrl(base: string, path: string): string {
-  const normalizedBase = base.endsWith("/") ? base.slice(0, -1) : base;
-  return `${normalizedBase}${path}`;
+	const normalizedBase = base.endsWith("/") ? base.slice(0, -1) : base;
+	return `${normalizedBase}${path}`;
 }
 
-function asModuleError(code: string, message: string, context?: Record<string, unknown>): ModuleError {
-  return { code, message, context };
+function asModuleError(
+	code: string,
+	message: string,
+	context?: Record<string, unknown>,
+): ModuleError {
+	return { code, message, context };
 }
 
 interface PostHogApiList<T> {
-  results?: T[];
-  next?: string | null;
+	results?: T[];
+	next?: string | null;
 }
 
-export function createPostHogClient(connection: PostHogConnectionInput): PostHogClient {
-  async function request<T>(path: string): Promise<Result<T, ModuleError>> {
-    try {
-      const response = await fetch(joinUrl(connection.instanceUrl, path), {
-        headers: {
-          Authorization: `Bearer ${connection.apiKey}`,
-          "Content-Type": "application/json"
-        }
-      });
+function parseNextOffset(next: string | null | undefined): number | null {
+	if (!next) {
+		return null;
+	}
 
-      if (!response.ok) {
-        return err(
-          asModuleError("POSTHOG_HTTP_ERROR", `PostHog request failed (${response.status})`, {
-            status: response.status,
-            path
-          })
-        );
-      }
+	try {
+		const url = new URL(next);
+		const offset = url.searchParams.get("offset");
+		if (offset === null) {
+			return null;
+		}
+		const parsed = Number(offset);
+		return Number.isFinite(parsed) ? parsed : null;
+	} catch (error) {
+		console.warn("Failed to parse PostHog pagination URL", {
+			next,
+			error: String(error),
+		});
+		return null;
+	}
+}
 
-      const data = (await response.json()) as T;
-      return ok(data);
-    } catch (error) {
-      return err(
-        asModuleError("NETWORK_ERROR", "Failed to reach PostHog", {
-          error: String(error),
-          path
-        })
-      );
-    }
-  }
+export function createPostHogClient(
+	connection: PostHogConnectionInput,
+): PostHogClient {
+	async function request<T>(
+		path: string,
+	): Promise<Result<T, ModuleError>> {
+		try {
+			const response = await fetch(
+				joinUrl(connection.instanceUrl, path),
+				{
+					headers: {
+						Authorization: `Bearer ${connection.apiKey}`,
+						"Content-Type": "application/json",
+					},
+				},
+			);
 
-  function parseNextPage(next: string | null | undefined): number | null {
-    if (!next) {
-      return null;
-    }
+			if (!response.ok) {
+				return err(
+					asModuleError(
+						"POSTHOG_HTTP_ERROR",
+						`PostHog request failed (${response.status})`,
+						{
+							status: response.status,
+							path,
+						},
+					),
+				);
+			}
 
-    try {
-      const url = new URL(next);
-      const page = Number(url.searchParams.get("page") ?? "");
-      return Number.isFinite(page) ? page : null;
-    } catch (error) {
-      console.warn("Failed to parse PostHog pagination URL", { next, error: String(error) });
-      return null;
-    }
-  }
+			const data = (await response.json()) as T;
+			return ok(data);
+		} catch (error) {
+			return err(
+				asModuleError("NETWORK_ERROR", "Failed to reach PostHog", {
+					error: String(error),
+					path,
+				}),
+			);
+		}
+	}
 
-  return {
-    async validateConnection(input): Promise<Result<{ ok: true }, ModuleError>> {
-      const result = await request<PostHogApiList<PostHogCohort>>(
-        `/api/environments/${input.projectId}/cohorts?limit=1`
-      );
-      if (!result.ok) {
-        return result;
-      }
+	return {
+		async validateConnection(
+			input,
+		): Promise<Result<{ ok: true }, ModuleError>> {
+			const result = await request<PostHogApiList<PostHogCohort>>(
+				`/api/projects/${input.projectId}/cohorts?limit=1`,
+			);
+			if (!result.ok) {
+				return result;
+			}
 
-      return ok({ ok: true });
-    },
+			return ok({ ok: true });
+		},
 
-    async listCohorts(): Promise<Result<PostHogCohort[], ModuleError>> {
-      const result = await request<PostHogApiList<PostHogCohort>>(
-        `/api/environments/${connection.projectId}/cohorts?limit=100`
-      );
-      if (!result.ok) {
-        return result;
-      }
+		async listCohorts(): Promise<Result<PostHogCohort[], ModuleError>> {
+			const result = await request<PostHogApiList<PostHogCohort>>(
+				`/api/projects/${connection.projectId}/cohorts?limit=100`,
+			);
+			if (!result.ok) {
+				return result;
+			}
 
-      return ok(result.value.results ?? []);
-    },
+			return ok(result.value.results ?? []);
+		},
 
-    async getCohort(cohortId: string): Promise<Result<PostHogCohort, ModuleError>> {
-      const cohorts = await this.listCohorts();
-      if (!cohorts.ok) {
-        return cohorts;
-      }
+		async getCohort(
+			cohortId: string,
+		): Promise<Result<PostHogCohort, ModuleError>> {
+			const cohorts = await this.listCohorts();
+			if (!cohorts.ok) {
+				return cohorts;
+			}
 
-      const cohort = cohorts.value.find((item) => String(item.id) === cohortId);
-      if (!cohort) {
-        return err(asModuleError("NOT_FOUND", "Cohort not found", { cohortId }));
-      }
+			const cohort = cohorts.value.find(
+				(item) => String(item.id) === cohortId,
+			);
+			if (!cohort) {
+				return err(
+					asModuleError("NOT_FOUND", "Cohort not found", {
+						cohortId,
+					}),
+				);
+			}
 
-      return ok(cohort);
-    },
+			return ok(cohort);
+		},
 
-    async getCohortMembers(
-      cohortId: string,
-      page = 1
-    ): Promise<Result<{ results: PostHogMember[]; nextPage: number | null }, ModuleError>> {
-      const result = await request<PostHogApiList<PostHogMember>>(
-        `/api/projects/${connection.projectId}/cohorts/${cohortId}/persons?page=${page}`
-      );
-      if (!result.ok) {
-        return result;
-      }
+		async getCohortMembers(
+			cohortId: string,
+			offset = 0,
+		): Promise<
+			Result<
+				{ results: PostHogMember[]; nextOffset: number | null },
+				ModuleError
+			>
+		> {
+			const result = await request<PostHogApiList<PostHogMember>>(
+				`/api/projects/${connection.projectId}/cohorts/${cohortId}/persons?limit=100&offset=${offset}`,
+			);
+			if (!result.ok) {
+				return result;
+			}
 
-      return ok({
-        results: result.value.results ?? [],
-        nextPage: parseNextPage(result.value.next)
-      });
-    },
+			return ok({
+				results: result.value.results ?? [],
+				nextOffset: parseNextOffset(result.value.next),
+			});
+		},
 
-    async *getAllCohortMembers(cohortId: string): AsyncGenerator<Result<PostHogMember, ModuleError>> {
-      let page: number | null = 1;
+		async *getAllCohortMembers(
+			cohortId: string,
+		): AsyncGenerator<Result<PostHogMember, ModuleError>> {
+			let offset: number | null = 0;
 
-      while (page !== null) {
-        const pageResult = await this.getCohortMembers(cohortId, page);
-        if (!pageResult.ok) {
-          yield pageResult;
-          return;
-        }
+			while (offset !== null) {
+				const pageResult = await this.getCohortMembers(
+					cohortId,
+					offset,
+				);
+				if (!pageResult.ok) {
+					yield pageResult;
+					return;
+				}
 
-        for (const member of pageResult.value.results) {
-          yield ok(member);
-        }
+				for (const member of pageResult.value.results) {
+					yield ok(member);
+				}
 
-        page = pageResult.value.nextPage;
-      }
-    }
-  };
+				offset = pageResult.value.nextOffset;
+			}
+		},
+	};
 }
