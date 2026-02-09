@@ -7,7 +7,7 @@ export interface ResendWebhookEvent {
     emailId: string;
     to: string[];
     subject?: string;
-    tags?: Record<string, string>;
+    tags?: Record<string, string> | Array<{ name: string; value: string }>;
     [key: string]: unknown;
   };
 }
@@ -54,8 +54,29 @@ export function mapEventName(resendType: string): string {
   return EVENT_NAME_MAP[resendType] ?? "unknown_event";
 }
 
+export function normalizeTags(
+  tags: Record<string, string> | Array<{ name: string; value: string }> | undefined
+): Record<string, string> {
+  if (!tags) {
+    return {};
+  }
+
+  if (Array.isArray(tags)) {
+    const normalized: Record<string, string> = {};
+    for (const tag of tags) {
+      if (typeof tag?.name === "string" && typeof tag?.value === "string") {
+        normalized[tag.name] = tag.value;
+      }
+    }
+    return normalized;
+  }
+
+  return tags;
+}
+
 export function extractDistinctId(event: ResendWebhookEvent): string | undefined {
-  return event.data.tags?.distinct_id;
+  const tags = normalizeTags(event.data.tags);
+  return tags.distinct_id;
 }
 
 export function isUnsubscribeEvent(event: ResendWebhookEvent): boolean {
@@ -79,11 +100,12 @@ export function transformWebhookEvent(
   const lastField = LAST_SET_MAP[webhookEvent.type];
   const firstField = FIRST_SET_ONCE_MAP[webhookEvent.type];
 
+  const tags = normalizeTags(webhookEvent.data.tags);
   const properties: Record<string, unknown> = {
     email_id: webhookEvent.data.emailId,
     email: broadcastSend?.recipient_email ?? webhookEvent.data.to[0] ?? "",
     subject: webhookEvent.data.subject ?? "",
-    broadcast_id: broadcastSend?.broadcast_id ?? webhookEvent.data.tags?.broadcast_id,
+    broadcast_id: broadcastSend?.broadcast_id ?? tags.broadcast_id,
     $lib: "hogcaster"
   };
 

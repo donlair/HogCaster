@@ -76,4 +76,46 @@ describe("posthog client", () => {
 
     expect(collected).toEqual(["d1", "d2"]);
   });
+
+  it("captures a single event using ingest host", async () => {
+    server.use(
+      http.post("https://us.i.posthog.com/capture", async ({ request }) => {
+        const payload = await request.json();
+        expect(payload).toMatchObject({ event: "email_sent", distinct_id: "u1" });
+        return HttpResponse.json({ status: 1 });
+      })
+    );
+
+    const result = await client.capture({
+      event: "email_sent",
+      distinctId: "u1",
+      properties: { email: "a@example.com" }
+    });
+
+    expect(result.ok).toBe(true);
+  });
+
+  it("captures batched events", async () => {
+    server.use(
+      http.post("https://us.i.posthog.com/batch", async ({ request }) => {
+        const payload = await request.json();
+        expect(payload).toMatchObject({
+          batch: [
+            { event: "email_sent", distinct_id: "u1" },
+            { event: "email_sent", distinct_id: "u2" }
+          ]
+        });
+        return HttpResponse.json({ status: 1 });
+      })
+    );
+
+    const result = await client.captureBatch({
+      events: [
+        { event: "email_sent", distinctId: "u1" },
+        { event: "email_sent", distinctId: "u2" }
+      ]
+    });
+
+    expect(result.ok).toBe(true);
+  });
 });

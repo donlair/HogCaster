@@ -30,7 +30,7 @@ function cohortsPath(projectId: string, suffix = ""): string {
 export function createCohortsEndpoints(input: CreateCohortsEndpointsInput): PostHogCohortsEndpoints {
   const { connection, http } = input;
 
-  return {
+  const endpoints: PostHogCohortsEndpoints = {
     async validateConnection(
       connectionInput: PostHogConnectionInput
     ): Promise<Result<{ ok: true }, ModuleError>> {
@@ -56,7 +56,7 @@ export function createCohortsEndpoints(input: CreateCohortsEndpointsInput): Post
     },
 
     async getCohort(cohortId: string): Promise<Result<PostHogCohort, ModuleError>> {
-      const cohorts = await this.listCohorts();
+      const cohorts = await endpoints.listCohorts();
       if (!cohorts.ok) {
         return cohorts;
       }
@@ -110,4 +110,6 @@ export function createCohortsEndpoints(input: CreateCohortsEndpointsInput): Post
       }
     }
   };
+
+  return endpoints;
 }

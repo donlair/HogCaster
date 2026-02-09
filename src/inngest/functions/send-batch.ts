@@ -4,6 +4,7 @@ import { createDbClient } from "@/lib/db";
 import { F, T } from "@/lib/db-schema";
 import { inngest } from "@/inngest/client";
 import { renderEmail } from "@/modules/email-renderer";
+import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
 import { createResendClient } from "@/modules/resend-client";
 import { createSecretProvider, type SecretProvider } from "@/modules/secrets";
 import type { ModuleError } from "@/lib/result";
@@ -31,6 +32,13 @@ interface ResendConnectionRow {
   from_name: string | null;
 }
 
+interface PostHogConnectionRow {
+  instance_url: string;
+  project_id: string;
+  api_key_secret_id: string;
+  project_api_key_secret_id: string;
+}
+
 function parsePositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
@@ -48,6 +56,7 @@ export interface SendBatchDeps {
   db: SupabaseClient;
   appUrl: string;
   loadResendConnection: () => Promise<{ apiKey: string; fromEmail: string; fromName: string | null }>;
+  posthogClient?: PostHogClient;
 }
 
 export interface SendBatchOptions {
@@ -178,6 +187,7 @@ function renderSendInput(
   subject: string;
   html: string;
   headers: Record<string, string>;
+  tags: Array<{ name: string; value: string }>;
 } {
   const unsubscribeUrl = `${appUrl.replace(/\/$/, "")}/unsubscribe/${send.id}`;
   const rendered = renderEmail(
@@ -200,7 +210,11 @@ function renderSendInput(
     headers: {
       "List-Unsubscribe": `<${unsubscribeUrl}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
-    }
+    },
+    tags: [
+      { name: "broadcast_id", value: broadcast.id },
+      ...(send.posthog_distinct_id ? [{ name: "distinct_id", value: send.posthog_distinct_id }] : [])
+    ]
   };
 }
 
@@ -260,7 +274,8 @@ export async function processBroadcastBatch(
       to: rendered.to,
       subject: rendered.subject,
       html: rendered.html,
-      headers
+      headers,
+      tags: rendered.tags
     };
   });
 
@@ -329,6 +344,41 @@ export async function processBroadcastBatch(
     throw new Error(`Failed to update send statuses: ${rpcResult.error.message}`);
   }
 
+  const captureEvents = claimed
+    .map((send, i) => {
+      if (!send.posthog_distinct_id) {
+        return null;
+      }
+
+      return {
+        event: "email_sent",
+        distinctId: send.posthog_distinct_id,
+        properties: {
+          email_id: ids[i]?.id ?? "",
+          broadcast_id: options.broadcastId,
+          email: send.recipient_email,
+          subject: broadcast.subject,
+          $lib: "hogcaster",
+          $set: { last_email_sent_at: now },
+          $set_once: { first_email_sent_at: now }
+        },
+        timestamp: now
+      };
+    })
+    .filter((event): event is NonNullable<typeof event> => event !== null);
+
+  if (captureEvents.length > 0 && deps.posthogClient) {
+    const captureResult = await deps.posthogClient.captureBatch({ events: captureEvents });
+    if (!captureResult.ok) {
+      console.warn("PostHog captureBatch failed for send-batch", {
+        broadcastId: options.broadcastId,
+        batchIndex: options.batchIndex ?? 0,
+        eventCount: captureEvents.length,
+        error: captureResult.error
+      });
+    }
+  }
+
   await finalizeBroadcastIfDone(deps.db, options.broadcastId);
   return { ok: true, broadcastId: options.broadcastId, claimed: claimed.length, sent: claimed.length };
 }
@@ -354,6 +404,79 @@ async function loadResendConnection(
   }
 
   return { apiKey: secret.value, fromEmail: row.from_email, fromName: row.from_name };
+}
+
+export async function loadPostHogClient(
+  db: SupabaseClient,
+  secretProvider: SecretProvider
+): Promise<PostHogClient | undefined> {
+  try {
+    const connectionResult = await db
+      .from(T.POSTHOG_CONNECTIONS)
+      .select("instance_url,project_id,api_key_secret_id,project_api_key_secret_id")
+      .eq("singleton", true)
+      .maybeSingle();
+
+    if (connectionResult.error) {
+      console.warn("PostHog disabled for send-batch", {
+        source: "loadPostHogClient",
+        reason: "connection_query_failed",
+        error: connectionResult.error.message
+      });
+      return undefined;
+    }
+
+    if (!connectionResult.data) {
+      console.warn("PostHog disabled for send-batch", {
+        source: "loadPostHogClient",
+        reason: "connection_missing"
+      });
+      return undefined;
+    }
+
+    const row = connectionResult.data as PostHogConnectionRow;
+    if (
+      !row.instance_url ||
+      !row.project_id ||
+      !row.api_key_secret_id ||
+      !row.project_api_key_secret_id
+    ) {
+      console.warn("PostHog disabled for send-batch", {
+        source: "loadPostHogClient",
+        reason: "connection_invalid"
+      });
+      return undefined;
+    }
+
+    const [apiKey, projectApiKey] = await Promise.all([
+      secretProvider.readSecret(row.api_key_secret_id),
+      secretProvider.readSecret(row.project_api_key_secret_id)
+    ]);
+
+    if (!apiKey.ok || !projectApiKey.ok) {
+      console.warn("PostHog disabled for send-batch", {
+        source: "loadPostHogClient",
+        reason: "secret_read_failed",
+        apiKeyError: !apiKey.ok ? apiKey.error.code : undefined,
+        projectApiKeyError: !projectApiKey.ok ? projectApiKey.error.code : undefined
+      });
+      return undefined;
+    }
+
+    return createPostHogClient({
+      instanceUrl: row.instance_url,
+      projectId: row.project_id,
+      apiKey: apiKey.value,
+      projectApiKey: projectApiKey.value
+    });
+  } catch (error) {
+    console.warn("PostHog disabled for send-batch", {
+      source: "loadPostHogClient",
+      reason: "unexpected_error",
+      error: String(error)
+    });
+    return undefined;
+  }
 }
 
 function getSecretProvider(db: SupabaseClient): SecretProvider {
@@ -401,7 +524,8 @@ export const sendBatchFunction = inngest.createFunction(
       {
         db,
         appUrl,
-        loadResendConnection: () => loadResendConnection(db, secretProvider)
+        loadResendConnection: () => loadResendConnection(db, secretProvider),
+        posthogClient: await loadPostHogClient(db, secretProvider)
       },
       {
         broadcastId: event.data.broadcastId,

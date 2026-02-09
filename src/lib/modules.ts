@@ -83,6 +83,12 @@ function createNotConnectedPosthogClient(): PostHogClient {
     },
     async *getAllCohortMembers() {
       yield { ok: false, error: { code: "NOT_CONNECTED", message: "PostHog not connected" } };
+    },
+    async capture() {
+      return { ok: false, error: { code: "NOT_CONNECTED", message: "PostHog not connected" } };
+    },
+    async captureBatch() {
+      return { ok: false, error: { code: "NOT_CONNECTED", message: "PostHog not connected" } };
     }
   };
 }
@@ -126,6 +132,14 @@ function createLazyPosthogClient(
       for await (const entry of client.getAllCohortMembers(cohortId)) {
         yield entry;
       }
+    },
+    async capture(event) {
+      const client = await getClient();
+      return client.capture(event);
+    },
+    async captureBatch(input) {
+      const client = await getClient();
+      return client.captureBatch(input);
     }
   };
 }
@@ -149,6 +163,7 @@ export function getModules(): AppModules {
   const webhookProcessor = createWebhookProcessor({
     db: webhookDb,
     subscriptionManager: webhookSubscriptionManager,
+    posthogClient,
     webhookSecret: process.env.RESEND_WEBHOOK_SECRET ?? ""
   });
   const unsubscribeHandler = createUnsubscribeHandler({

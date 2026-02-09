@@ -26,6 +26,18 @@ export interface PostHogMember {
   [key: string]: unknown;
 }
 
+export interface PostHogCaptureEvent {
+  event: string;
+  distinctId: string;
+  properties?: Record<string, unknown>;
+  timestamp?: string;
+}
+
+export interface PostHogCaptureBatchInput {
+  events: PostHogCaptureEvent[];
+  historicalMigration?: boolean;
+}
+
 export interface PostHogClient {
   validateConnection(input: PostHogConnectionInput): Promise<Result<{ ok: true }, ModuleError>>;
   listCohorts(): Promise<Result<PostHogCohort[], ModuleError>>;
@@ -35,4 +47,6 @@ export interface PostHogClient {
     offset?: number
   ): Promise<Result<{ results: PostHogMember[]; nextOffset: number | null }, ModuleError>>;
   getAllCohortMembers(cohortId: string): AsyncGenerator<Result<PostHogMember, ModuleError>>;
+  capture(event: PostHogCaptureEvent): Promise<Result<{ ok: true }, ModuleError>>;
+  captureBatch(input: PostHogCaptureBatchInput): Promise<Result<{ ok: true }, ModuleError>>;
 }

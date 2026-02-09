@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { T } from "@/lib/db-schema";
+import type { PostHogClient } from "@/modules/posthog-client";
 import { createWebhookProcessor } from "./processor";
 
 function makeSvixSecret(): string {
@@ -14,6 +15,12 @@ function sign(secret: string, id: string, timestamp: string, body: string): stri
 }
 
 function createDeps() {
+  const capture = vi.fn<PostHogClient["capture"]>(async () => ({
+    ok: true as const,
+    value: { ok: true as const }
+  }));
+  const posthogClient = { capture };
+
   const db = {
     from: vi.fn((table: string) => {
       if (table === T.WEBHOOK_EVENTS) {
@@ -42,7 +49,7 @@ function createDeps() {
     processDeliveryEvent: vi.fn(async () => ({ ok: true }))
   };
 
-  return { db, subscriptionManager };
+  return { db, subscriptionManager, posthogClient, capture };
 }
 
 describe("webhook processor", () => {
@@ -52,6 +59,7 @@ describe("webhook processor", () => {
     const processor = createWebhookProcessor({
       db: deps.db as never,
       subscriptionManager: deps.subscriptionManager as never,
+      posthogClient: deps.posthogClient as never,
       webhookSecret: secret
     });
 
@@ -75,6 +83,7 @@ describe("webhook processor", () => {
       expect(result.value.isDuplicate).toBe(false);
       expect(result.value.event.type).toBe("email.delivered");
     }
+    expect(deps.capture).toHaveBeenCalledTimes(1);
   });
 
   it("rejects stale replay timestamp", async () => {
@@ -83,6 +92,7 @@ describe("webhook processor", () => {
     const processor = createWebhookProcessor({
       db: deps.db as never,
       subscriptionManager: deps.subscriptionManager as never,
+      posthogClient: deps.posthogClient as never,
       webhookSecret: secret,
       maxAgeSeconds: 5
     });
@@ -138,6 +148,7 @@ describe("webhook processor", () => {
     const processor = createWebhookProcessor({
       db: db as never,
       subscriptionManager: { processDeliveryEvent: vi.fn(async () => ({ ok: true })) } as never,
+      posthogClient: { capture: vi.fn(async () => ({ ok: true as const, value: { ok: true as const } })) } as never,
       webhookSecret: secret
     });
 
@@ -160,5 +171,38 @@ describe("webhook processor", () => {
     if (result.ok) {
       expect(result.value.isDuplicate).toBe(true);
     }
+  });
+
+  it("does not fail processing when posthog capture fails", async () => {
+    const deps = createDeps();
+    deps.capture.mockImplementation(async () => ({
+      ok: false as const,
+      error: { code: "POSTHOG_HTTP_ERROR", message: "bad", context: {} }
+    }));
+
+    const secret = makeSvixSecret();
+    const processor = createWebhookProcessor({
+      db: deps.db as never,
+      subscriptionManager: deps.subscriptionManager as never,
+      posthogClient: deps.posthogClient as never,
+      webhookSecret: secret
+    });
+
+    const id = "msg_4";
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const body = JSON.stringify({
+      type: "email.delivered",
+      created_at: new Date().toISOString(),
+      data: { email_id: "resend_4", to: ["a@example.com"], tags: { distinct_id: "u1" } }
+    });
+
+    const headers = new Headers({
+      "svix-id": id,
+      "svix-timestamp": timestamp,
+      "svix-signature": sign(secret, id, timestamp, body)
+    });
+
+    const result = await processor.process(body, headers);
+    expect(result.ok).toBe(true);
   });
 });

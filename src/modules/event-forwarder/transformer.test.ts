@@ -2,6 +2,7 @@ import {
   extractDistinctId,
   isUnsubscribeEvent,
   mapEventName,
+  normalizeTags,
   transformWebhookEvent
 } from "./transformer";
 
@@ -19,6 +20,15 @@ describe("event forwarder", () => {
         data: { emailId: "e1", to: ["a@b.com"], tags: { distinct_id: "u1" } }
       })
     ).toBe("u1");
+  });
+
+  it("normalizes tags array shape", () => {
+    expect(
+      normalizeTags([
+        { name: "distinct_id", value: "u1" },
+        { name: "broadcast_id", value: "b1" }
+      ])
+    ).toEqual({ distinct_id: "u1", broadcast_id: "b1" });
   });
 
   it("detects unsubscribe events", () => {

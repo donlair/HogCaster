@@ -2,6 +2,8 @@ import { Webhook } from "svix";
 import { T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { transformWebhookEvent } from "@/modules/event-forwarder";
+import type { PostHogClient } from "@/modules/posthog-client";
 import type { SubscriptionManager } from "@/modules/subscription-manager";
 
 type WebhookType =
@@ -22,7 +24,7 @@ interface ParsedWebhookEvent {
     emailId: string;
     to: string[];
     subject?: string;
-    tags?: Record<string, string>;
+    tags?: Record<string, string> | Array<{ name: string; value: string }>;
     bounce?: { type?: string; message?: string };
     click?: { link?: string };
     [key: string]: unknown;
@@ -83,7 +85,7 @@ function parsePayload(rawBody: string, headers: Record<string, string>): Result<
       email_id?: string;
       to?: string[];
       subject?: string;
-      tags?: Record<string, string>;
+      tags?: Record<string, string> | Array<{ name: string; value: string }>;
       bounce?: { type?: string; message?: string };
       click?: { link?: string };
       [key: string]: unknown;
@@ -126,6 +128,7 @@ function isBroadcastSendUpdateRow(value: unknown): value is BroadcastSendUpdateR
 export function createWebhookProcessor(deps: {
   db: SupabaseClient;
   subscriptionManager: SubscriptionManager;
+  posthogClient: PostHogClient;
   webhookSecret: string;
   maxAgeSeconds?: number;
 }) {
@@ -227,6 +230,44 @@ export function createWebhookProcessor(deps: {
         recipient,
         bounceType.includes("permanent") || bounceType.includes("hard") ? "bounce_hard" : "bounce_soft"
       );
+    }
+
+    const forwarded = transformWebhookEvent(
+      {
+        type: parsed.value.type,
+        createdAt: parsed.value.createdAt,
+        data: {
+          emailId: parsed.value.data.emailId,
+          to: parsed.value.data.to,
+          subject: parsed.value.data.subject,
+          tags: parsed.value.data.tags
+        }
+      },
+      {
+        recipient_email: recipient
+      }
+    );
+    if (!forwarded.ok) {
+      console.warn("Failed to transform webhook event for PostHog capture", {
+        eventId: parsed.value.id,
+        type: parsed.value.type,
+        error: forwarded.error
+      });
+      return ok({ event: parsed.value, isDuplicate: false });
+    }
+
+    const capture = await deps.posthogClient.capture({
+      event: forwarded.value.event,
+      distinctId: forwarded.value.distinctId,
+      properties: forwarded.value.properties,
+      timestamp: forwarded.value.timestamp
+    });
+    if (!capture.ok) {
+      console.warn("Failed to capture webhook event in PostHog", {
+        eventId: parsed.value.id,
+        type: parsed.value.type,
+        error: capture.error
+      });
     }
 
     return ok({ event: parsed.value, isDuplicate: false });

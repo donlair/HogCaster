@@ -11,6 +11,7 @@ export interface ResendSendInput {
   html?: string;
   text?: string;
   headers?: Record<string, string>;
+  tags?: Array<{ name: string; value: string }>;
 }
 
 export interface ResendBatchSendInput {
