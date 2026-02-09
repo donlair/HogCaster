@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDbClient } from "@/lib/db";
 import { T } from "@/lib/db-schema";
 import { inngest } from "@/inngest/client";
-import { createPostHogClient, type PostHogClient, type PostHogMember } from "@/modules/posthog-client";
+import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
+import { normalizeEmail, toPostHogCandidate } from "@/modules/posthog-client/person-mappers";
 import { createSecretProvider, type SecretProvider } from "@/modules/secrets";
 import { createSubscriptionManager, type SubscriptionManager } from "@/modules/subscription-manager";
 
@@ -37,32 +38,6 @@ export interface OrchestrateOptions {
   runKey?: string;
   chunkSize?: number;
   batchSize?: number;
-}
-
-function normalizeEmail(value: string): string {
-  return value.trim().toLowerCase();
-}
-
-function asCandidate(member: PostHogMember): Candidate | null {
-  const rawEmail =
-    typeof member.properties?.email === "string"
-      ? (member.properties.email as string)
-      : null;
-
-  if (!rawEmail) {
-    return null;
-  }
-
-  const email = normalizeEmail(rawEmail);
-  if (!email.includes("@")) {
-    return null;
-  }
-
-  const firstId = member.distinct_ids?.[0];
-  const posthogDistinctId =
-    typeof firstId === "string" && firstId.length > 0 ? firstId : null;
-
-  return { email, posthogDistinctId };
 }
 
 async function getBroadcast(db: SupabaseClient, broadcastId: string): Promise<BroadcastRow> {
@@ -231,7 +206,7 @@ export async function orchestrateBroadcastSend(
         throw new Error(`Failed to stream cohort members: ${memberResult.error.message}`);
       }
 
-      const candidate = asCandidate(memberResult.value);
+      const candidate = toPostHogCandidate(memberResult.value);
       if (candidate) {
         chunk.push(candidate);
       }

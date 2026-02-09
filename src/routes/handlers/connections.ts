@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { json } from "@/lib/http";
 import { T } from "@/lib/db-schema";
 import { parseJsonWithSchema } from "@/lib/validation";
-import { createPostHogClient } from "@/modules/posthog-client";
+import { validatePostHogConnection } from "@/modules/posthog-client/connection-validation";
 import { createResendClient } from "@/modules/resend-client";
 import type { SecretProvider } from "@/modules/secrets";
 import { posthogConnectionSchema, resendConnectionSchema } from "@/routes/schemas";
@@ -58,14 +58,7 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
       }
       const payload = parsed.value;
 
-      const posthog = createPostHogClient({
-        instanceUrl: payload.instanceUrl,
-        apiKey: payload.apiKey,
-        projectApiKey: payload.projectApiKey,
-        projectId: payload.projectId
-      });
-
-      const validation = await posthog.validateConnection({
+      const validation = await validatePostHogConnection({
         instanceUrl: payload.instanceUrl,
         apiKey: payload.apiKey,
         projectApiKey: payload.projectApiKey,

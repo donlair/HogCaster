@@ -1,15 +1,11 @@
 import { json } from "@/lib/http";
 import type { PostHogClient } from "@/modules/posthog-client";
+import { extractMemberEmail } from "@/modules/posthog-client/person-mappers";
 import type { SubscriptionManager } from "@/modules/subscription-manager";
 
 interface CohortsHandlersDeps {
   posthogClient: PostHogClient;
   subscriptionManager: SubscriptionManager;
-}
-
-function resolveEmail(member: { properties?: Record<string, unknown> }): string | null {
-  const value = member.properties?.email;
-  return typeof value === "string" ? value : null;
 }
 
 export function createCohortsHandlers(deps: CohortsHandlersDeps) {
@@ -31,7 +27,7 @@ export function createCohortsHandlers(deps: CohortsHandlersDeps) {
           return json({ error: entry.error.message }, { status: 502 });
         }
 
-        const email = resolveEmail(entry.value);
+        const email = extractMemberEmail(entry.value);
         if (email) {
           emails.push(email);
         }
