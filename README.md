@@ -68,6 +68,13 @@ If they are unset, the app falls back to in-memory rate limiting.
 
 You can override these env vars per environment after load-calibration runs.
 
+### Webhook Role
+
+HogCaster uses a least-privilege `hogcaster_webhook` Postgres role for webhook and unsubscribe endpoints. To set it up:
+
+1. Generate a JWT: `SUPABASE_JWT_SECRET=<secret> bun run scripts/generate-webhook-jwt.ts`
+2. Set `SUPABASE_WEBHOOK_KEY` to the generated token in your environment
+
 ### Daily Development Commands
 
 ```sh
@@ -124,14 +131,7 @@ The Inngest dev server syncs functions from:
 
 ## Database Migrations
 
-Migrations are split into ordered files under `supabase/migrations/`:
-
-1. `20260204000001_core_tables.sql`
-2. `20260204000002_secrets.sql`
-3. `20260204000003_constraints_indexes.sql`
-4. `20260204000004_functions_triggers.sql`
-5. `20260204000005_rls_policies.sql`
-6. `20260207000001_update_sent_broadcast_sends.sql`
+A single consolidated migration at `supabase/migrations/20260210000001_initial_schema.sql` contains all tables (hogcaster\_ prefixed), constraints, indexes, vault wrappers, application functions, triggers, RLS policies, and the webhook role.
 
 Run locally with:
 

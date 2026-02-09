@@ -1,3 +1,4 @@
+import { F, T } from "@/lib/db-schema";
 import { createSupabaseVaultProvider } from "./vault-provider";
 
 function mockDb(config: {
@@ -9,7 +10,7 @@ function mockDb(config: {
 } = {}) {
   const db = {
     from: (table: string) => {
-      if (table === "app_secrets") {
+      if (table === T.APP_SECRETS) {
         return {
           select: () => ({
             eq: () => ({
@@ -30,13 +31,13 @@ function mockDb(config: {
       return {};
     },
     rpc: (fn: string) => {
-      if (fn === "vault_create_secret") {
+      if (fn === F.VAULT_CREATE_SECRET) {
         return Promise.resolve(config.vaultCreate ?? { data: "vault-uuid-1", error: null });
       }
-      if (fn === "vault_update_secret") {
+      if (fn === F.VAULT_UPDATE_SECRET) {
         return Promise.resolve(config.vaultUpdate ?? { data: null, error: null });
       }
-      if (fn === "vault_read_secret") {
+      if (fn === F.VAULT_READ_SECRET) {
         return Promise.resolve(config.vaultRead ?? { data: [{ decrypted_secret: "my-secret" }], error: null });
       }
       return Promise.resolve({ data: null, error: { message: "unknown rpc" } });

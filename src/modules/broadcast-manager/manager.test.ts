@@ -1,10 +1,11 @@
+import { T } from "@/lib/db-schema";
 import { err, ok } from "@/lib/result";
 import { createBroadcastManager } from "./manager";
 
 function createMockDb(record: { id: string; status: string }) {
   return {
     from: vi.fn((table: string) => {
-      if (table !== "broadcasts") {
+      if (table !== T.BROADCASTS) {
         throw new Error("unexpected table");
       }
 

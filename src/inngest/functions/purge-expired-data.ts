@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDbClient } from "@/lib/db";
+import { T } from "@/lib/db-schema";
 import { inngest } from "@/inngest/client";
 
 export interface PurgeCounts {
@@ -14,9 +15,9 @@ export async function purgeExpiredData(db: SupabaseClient, now: Date = new Date(
   const softBounceCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
   const [broadcastResult, webhookResult, softBounceResult] = await Promise.all([
-    db.from("broadcast_sends").delete().lt("created_at", broadcastCutoff).select("id"),
-    db.from("webhook_events").delete().lt("processed_at", webhookCutoff).select("id"),
-    db.from("soft_bounces").delete().lt("bounced_at", softBounceCutoff).select("id")
+    db.from(T.BROADCAST_SENDS).delete().lt("created_at", broadcastCutoff).select("id"),
+    db.from(T.WEBHOOK_EVENTS).delete().lt("processed_at", webhookCutoff).select("id"),
+    db.from(T.SOFT_BOUNCES).delete().lt("bounced_at", softBounceCutoff).select("id")
   ]);
 
   return {

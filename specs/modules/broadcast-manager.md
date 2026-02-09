@@ -530,7 +530,7 @@ async function sendBatch(
 ### Broadcasts Table
 
 ```sql
-CREATE TABLE broadcasts (
+CREATE TABLE hogcaster_broadcasts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name VARCHAR(255) NOT NULL,
   cohort_id TEXT NOT NULL,
@@ -560,8 +560,8 @@ CREATE TABLE broadcasts (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_broadcasts_status ON broadcasts(status);
-CREATE INDEX idx_broadcasts_scheduled_for ON broadcasts(scheduled_for);
+CREATE INDEX idx_broadcasts_status ON hogcaster_broadcasts(status);
+CREATE INDEX idx_broadcasts_scheduled_for ON hogcaster_broadcasts(scheduled_for);
 ```
 
 ## Implementation Notes
@@ -572,7 +572,7 @@ The `sendNow()` method must use an **atomic conditional update** to prevent doub
 
 ```sql
 -- Atomic: only transitions if currently in 'draft' status
-UPDATE broadcasts
+UPDATE hogcaster_broadcasts
 SET status = 'sending', updated_at = now()
 WHERE id = $1 AND status = 'draft'
 RETURNING *;
@@ -582,7 +582,7 @@ RETURNING *;
 async function sendNow(broadcastId: string): Promise<Result<Broadcast, BroadcastError>> {
   // Atomic state transition — returns null if broadcast wasn't in 'draft'
   const updated = await db.query(
-    `UPDATE broadcasts SET status = 'sending', updated_at = now()
+    `UPDATE hogcaster_broadcasts SET status = 'sending', updated_at = now()
      WHERE id = $1 AND status = 'draft' RETURNING *`,
     [broadcastId]
   );
@@ -641,7 +641,7 @@ async function update(
 Broadcast stats are stored as denormalized counters on the `broadcasts` table (updated atomically by webhook processing). For cases where a re-count is needed:
 
 ```sql
--- Aggregate stats from broadcast_sends
+-- Aggregate stats from hogcaster_broadcast_sends
 SELECT
   COUNT(*) FILTER (WHERE status = 'sent') AS sent,
   COUNT(*) FILTER (WHERE status = 'delivered') AS delivered,
@@ -650,7 +650,7 @@ SELECT
   COUNT(*) FILTER (WHERE status = 'bounced') AS bounced,
   COUNT(*) FILTER (WHERE status = 'complained') AS complained,
   COUNT(*) FILTER (WHERE status = 'failed') AS failed
-FROM broadcast_sends
+FROM hogcaster_broadcast_sends
 WHERE broadcast_id = $1;
 ```
 
@@ -869,7 +869,7 @@ describe('sendNow', () => {
 
 ## Notes
 
-- A `DELETE /api/broadcasts/:id` endpoint exists — see [API Endpoints Spec](../api/endpoints.md). Deletes cascade to `broadcast_sends`.
+- A `DELETE /api/broadcasts/:id` endpoint exists — see [API Endpoints Spec](../api/endpoints.md). Deletes cascade to `hogcaster_broadcast_sends`.
 
 ## See Also
 

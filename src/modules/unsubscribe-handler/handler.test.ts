@@ -1,10 +1,11 @@
+import { T } from "@/lib/db-schema";
 import { ok } from "@/lib/result";
 import { createUnsubscribeHandler } from "./handler";
 
 function buildDeps() {
   const db = {
     from: vi.fn((table: string) => {
-      if (table === "broadcast_sends") {
+      if (table === T.BROADCAST_SENDS) {
         return {
           select: vi.fn(() => ({
             eq: vi.fn(() => ({
@@ -17,7 +18,7 @@ function buildDeps() {
         };
       }
 
-      if (table === "broadcasts") {
+      if (table === T.BROADCASTS) {
         return {
           select: vi.fn(() => ({
             eq: vi.fn(() => ({

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type { PostHogClient } from "@/modules/posthog-client";
 import type { SubscriptionManager } from "@/modules/subscription-manager";
@@ -15,7 +16,7 @@ export function createBroadcastManager(deps: {
 }): BroadcastManager {
   async function getById(id: string): Promise<Result<BroadcastRecord, ModuleError>> {
     const result = await deps.db
-      .from("broadcasts")
+      .from(T.BROADCASTS)
       .select("id,name,subject,body_markdown,cohort_id,status,total_recipients,batches_completed,total_batches,stats_sent,stats_delivered,stats_opened,stats_clicked,stats_bounced,stats_complained,stats_failed,stats_skipped,created_at,updated_at")
       .eq("id", id)
       .single();
@@ -34,7 +35,7 @@ export function createBroadcastManager(deps: {
       }
 
       const result = await deps.db
-        .from("broadcasts")
+        .from(T.BROADCASTS)
         .insert({
           name: input.name,
           subject: input.subject,
@@ -78,7 +79,7 @@ export function createBroadcastManager(deps: {
       if (input.replyTo !== undefined) payload.reply_to = input.replyTo;
 
       const result = await deps.db
-        .from("broadcasts")
+        .from(T.BROADCASTS)
         .update(payload)
         .eq("id", id)
         .select("id,name,subject,body_markdown,cohort_id,status,total_recipients,batches_completed,total_batches,stats_sent,stats_delivered,stats_opened,stats_clicked,stats_bounced,stats_complained,stats_failed,stats_skipped,created_at,updated_at")
@@ -97,7 +98,7 @@ export function createBroadcastManager(deps: {
       const to = offset + limit - 1;
 
       let query = deps.db
-        .from("broadcasts")
+        .from(T.BROADCASTS)
         .select("id,name,subject,body_markdown,cohort_id,status,total_recipients,batches_completed,total_batches,stats_sent,stats_delivered,stats_opened,stats_clicked,stats_bounced,stats_complained,stats_failed,stats_skipped,created_at,updated_at", { count: "exact" })
         .order("created_at", { ascending: false })
         .range(offset, to);
@@ -124,7 +125,7 @@ export function createBroadcastManager(deps: {
         return err(toError("INVALID_STATE", "Only draft broadcasts can be deleted", { id, status: existing.value.status }));
       }
 
-      const result = await deps.db.from("broadcasts").delete().eq("id", id);
+      const result = await deps.db.from(T.BROADCASTS).delete().eq("id", id);
       if (result.error) {
         return err(toError("DATABASE_ERROR", "Failed to delete broadcast", { error: result.error.message }));
       }
@@ -177,7 +178,7 @@ export function createBroadcastManager(deps: {
       }
 
       const result = await deps.db
-        .from("broadcasts")
+        .from(T.BROADCASTS)
         .update({ status: "sending" as BroadcastStatus })
         .eq("id", id)
         .select("id,name,subject,body_markdown,cohort_id,status,total_recipients,batches_completed,total_batches,stats_sent,stats_delivered,stats_opened,stats_clicked,stats_bounced,stats_complained,stats_failed,stats_skipped,created_at,updated_at")

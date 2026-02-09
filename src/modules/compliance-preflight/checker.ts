@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import { createResendClient } from "@/modules/resend-client";
 import type { SecretProvider } from "@/modules/secrets";
@@ -56,7 +57,7 @@ export function createCompliancePreflight(deps: {
       const checks: ComplianceCheck[] = [];
 
       const broadcastResult = await deps.db
-        .from("broadcasts")
+        .from(T.BROADCASTS)
         .select("id,subject,body_markdown,from_email,from_name,reply_to")
         .eq("id", broadcastId)
         .single();
@@ -66,7 +67,7 @@ export function createCompliancePreflight(deps: {
       const broadcast = broadcastResult.data as BroadcastRow;
 
       const resendResult = await deps.db
-        .from("resend_connections")
+        .from(T.RESEND_CONNECTIONS)
         .select("api_key_secret_id,from_email,from_name")
         .eq("singleton", true)
         .maybeSingle();

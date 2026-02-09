@@ -132,7 +132,7 @@ hogcaster/
 ├── supabase/                          # Supabase configuration
 │   ├── config.toml                    # Supabase local config
 │   └── migrations/                    # Database migrations (Supabase CLI timestamp format)
-│       └── 20260204000001_initial_schema.sql
+│       └── 20260210000001_initial_schema.sql
 │
 ├── __tests__/                         # Integration tests
 │   └── integration/
@@ -598,7 +598,7 @@ Migrations are managed via Supabase CLI. Files use the `YYYYMMDDHHMMSS_descripti
 ```
 supabase/
 └── migrations/
-    └── 20260204000001_initial_schema.sql
+    └── 20260210000001_initial_schema.sql
 ```
 
 For a greenfield project with no deployed database, a single migration containing all tables, functions, triggers, RLS policies, and constraints is simpler to manage and review. Split into incremental migrations once the schema is deployed to production and there is real data to migrate.

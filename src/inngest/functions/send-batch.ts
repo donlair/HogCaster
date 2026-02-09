@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError, RetryAfterError } from "inngest";
 import { createDbClient } from "@/lib/db";
+import { F, T } from "@/lib/db-schema";
 import { inngest } from "@/inngest/client";
 import { renderEmail } from "@/modules/email-renderer";
 import { createResendClient } from "@/modules/resend-client";
@@ -64,7 +65,7 @@ function buildBatchIdempotencyKey(options: SendBatchOptions): string {
 
 async function getBroadcast(db: SupabaseClient, broadcastId: string): Promise<BroadcastRow> {
   const result = await db
-    .from("broadcasts")
+    .from(T.BROADCASTS)
     .select("id,subject,body_markdown,body_html,from_email,from_name,reply_to,status")
     .eq("id", broadcastId)
     .single();
@@ -81,7 +82,7 @@ async function claimPending(
   broadcastId: string,
   claimLimit: number
 ): Promise<SendRow[]> {
-  const claimResult = await db.rpc("claim_pending_broadcast_sends", {
+  const claimResult = await db.rpc(F.CLAIM_PENDING_BROADCAST_SENDS, {
     p_broadcast_id: broadcastId,
     p_limit: claimLimit
   });
@@ -99,7 +100,7 @@ async function getCount(
   status: "pending" | "processing"
 ): Promise<number> {
   const result = await db
-    .from("broadcast_sends")
+    .from(T.BROADCAST_SENDS)
     .select("id", { count: "exact", head: true })
     .eq("broadcast_id", broadcastId)
     .eq("status", status);
@@ -119,7 +120,7 @@ async function finalizeBroadcastIfDone(db: SupabaseClient, broadcastId: string):
 
   if (pending === 0 && processing === 0) {
     const result = await db
-      .from("broadcasts")
+      .from(T.BROADCASTS)
       .update({
         status: "sent",
         completed_at: new Date().toISOString(),
@@ -139,7 +140,7 @@ async function updateClaimedRows(
   patch: Record<string, unknown>
 ): Promise<void> {
   const result = await db
-    .from("broadcast_sends")
+    .from(T.BROADCAST_SENDS)
     .update(patch)
     .in(
       "id",
@@ -209,7 +210,7 @@ export async function handleSendBatchFailure(
   errorMessage: string
 ): Promise<void> {
   const result = await db
-    .from("broadcast_sends")
+    .from(T.BROADCAST_SENDS)
     .update({
       status: "failed",
       failed_at: new Date().toISOString(),
@@ -320,7 +321,7 @@ export async function processBroadcastBatch(
     id: send.id,
     resend_email_id: ids[i]?.id ?? null
   }));
-  const rpcResult = await deps.db.rpc("update_sent_broadcast_sends", {
+  const rpcResult = await deps.db.rpc(F.UPDATE_SENT_BROADCAST_SENDS, {
     p_sends: sendUpdates,
     p_sent_at: now
   });
@@ -337,7 +338,7 @@ async function loadResendConnection(
   secretProvider: SecretProvider
 ): Promise<{ apiKey: string; fromEmail: string; fromName: string | null }> {
   const result = await db
-    .from("resend_connections")
+    .from(T.RESEND_CONNECTIONS)
     .select("api_key_secret_id,from_email,from_name")
     .eq("singleton", true)
     .maybeSingle();

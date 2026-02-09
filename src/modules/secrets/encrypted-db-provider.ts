@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type { SecretDescriptor, SecretProvider } from "./types";
 
@@ -53,7 +54,7 @@ export function createEncryptedDbProvider(db: SupabaseClient, encryptionKeyBase6
         const encrypted = await encrypt(value, key);
 
         const result = await db
-          .from("app_secrets")
+          .from(T.APP_SECRETS)
           .upsert(
             {
               name,
@@ -84,7 +85,7 @@ export function createEncryptedDbProvider(db: SupabaseClient, encryptionKeyBase6
     async readSecret(secretId: string): Promise<Result<string, ModuleError>> {
       try {
         const result = await db
-          .from("app_secrets")
+          .from(T.APP_SECRETS)
           .select("encrypted_ciphertext")
           .eq("id", secretId)
           .single();

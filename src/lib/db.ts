@@ -11,3 +11,20 @@ export function createDbClient(): SupabaseClient {
     }
   });
 }
+
+export function createWebhookDbClient(): SupabaseClient | null {
+  const config = getConfig();
+  if (!config.SUPABASE_WEBHOOK_KEY) {
+    return null;
+  }
+  return createClient(
+    config.SUPABASE_URL,
+    config.SUPABASE_WEBHOOK_KEY,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    }
+  );
+}

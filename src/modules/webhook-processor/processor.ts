@@ -1,4 +1,5 @@
 import { Webhook } from "svix";
+import { T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SubscriptionManager } from "@/modules/subscription-manager";
@@ -177,7 +178,7 @@ export function createWebhookProcessor(deps: {
       return parsed;
     }
 
-    const dedupeInsert = await deps.db.from("webhook_events").insert({
+    const dedupeInsert = await deps.db.from(T.WEBHOOK_EVENTS).insert({
       event_id: parsed.value.id,
       event_type: parsed.value.type
     });
@@ -202,7 +203,7 @@ export function createWebhookProcessor(deps: {
     }
 
     const updateResult = await deps.db
-      .from("broadcast_sends")
+      .from(T.BROADCAST_SENDS)
       .update(updatePayload)
       .eq("resend_email_id", parsed.value.data.emailId)
       .select("id, recipient_email")

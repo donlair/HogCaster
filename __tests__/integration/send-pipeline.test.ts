@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { NonRetriableError, RetryAfterError } from "inngest";
+import { F, T } from "@/lib/db-schema";
 import { server } from "../mocks/server";
 import { orchestrateBroadcastSend, type SendBroadcastDeps } from "@/inngest/functions/send-broadcast";
 import { processBroadcastBatch, handleSendBatchFailure, type SendBatchDeps } from "@/inngest/functions/send-batch";
@@ -84,7 +85,7 @@ function createMockSupabaseClient(store: MockStore) {
 
   const client = {
     rpc: async (name: string, args: Record<string, unknown>) => {
-      if (name === "claim_pending_broadcast_sends") {
+      if (name === F.CLAIM_PENDING_BROADCAST_SENDS) {
         const broadcastId = args.p_broadcast_id as string;
         const limit = args.p_limit as number;
         const pending = store.broadcast_sends.filter(
@@ -105,7 +106,7 @@ function createMockSupabaseClient(store: MockStore) {
         };
       }
 
-      if (name === "update_sent_broadcast_sends") {
+      if (name === F.UPDATE_SENT_BROADCAST_SENDS) {
         const sends = args.p_sends as Array<{ id: string; resend_email_id: string | null }>;
         const sentAt = args.p_sent_at as string;
         for (const update of sends) {
@@ -123,7 +124,7 @@ function createMockSupabaseClient(store: MockStore) {
     },
 
     from: (table: string) => {
-      if (table === "broadcasts") {
+      if (table === T.BROADCASTS) {
         return {
           select: (_cols?: string) => ({
             eq: (_col: string, val: string) => ({
@@ -149,7 +150,7 @@ function createMockSupabaseClient(store: MockStore) {
         };
       }
 
-      if (table === "broadcast_runs") {
+      if (table === T.BROADCAST_RUNS) {
         return {
           select: (_cols?: string) => ({
             eq: (_col1: string, val1: string) => ({
@@ -191,7 +192,7 @@ function createMockSupabaseClient(store: MockStore) {
         };
       }
 
-      if (table === "broadcast_sends") {
+      if (table === T.BROADCAST_SENDS) {
         return {
           upsert: async (rows: Array<Record<string, unknown>>, _opts?: unknown) => {
             for (const incoming of rows) {

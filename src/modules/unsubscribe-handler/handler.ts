@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type { SubscriptionManager } from "@/modules/subscription-manager";
 
@@ -40,7 +41,7 @@ export function createUnsubscribeHandler(deps: {
 }) {
   const getUnsubscribePage = async (sendId: string): Promise<Result<UnsubscribeContext, ModuleError>> => {
     const send = await deps.db
-      .from("broadcast_sends")
+      .from(T.BROADCAST_SENDS)
       .select("id, broadcast_id, recipient_email")
       .eq("id", sendId)
       .maybeSingle();
@@ -57,7 +58,7 @@ export function createUnsubscribeHandler(deps: {
     const email = send.data.recipient_email;
 
     const broadcast = await deps.db
-      .from("broadcasts")
+      .from(T.BROADCASTS)
       .select("id, name")
       .eq("id", broadcastId)
       .maybeSingle();

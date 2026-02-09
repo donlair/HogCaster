@@ -809,7 +809,7 @@ Failed sends are queryable from `broadcast_sends`:
 ```sql
 -- Find all failed sends for a broadcast
 SELECT email, error, failed_at, batch_index
-FROM broadcast_sends
+FROM hogcaster_broadcast_sends
 WHERE broadcast_id = $1 AND status = 'failed'
 ORDER BY batch_index, email;
 ```
@@ -932,7 +932,7 @@ const recentFailures = await step.run('check-failure-rate', async () => {
   // Count consecutive failed batches for this broadcast
   const result = await db.query(`
     SELECT COUNT(*) as failed_count
-    FROM broadcast_sends
+    FROM hogcaster_broadcast_sends
     WHERE broadcast_id = $1
       AND status = 'failed'
       AND failed_at > now() - interval '5 minutes'
@@ -1566,7 +1566,7 @@ See [Webhook Processor Spec](./webhook-processor.md) for implementation details.
 
 ### Incremental Stats Updates
 
-Each batch updates stats independently using the `increment_broadcast_stats` SQL function for atomicity.
+Each batch updates stats independently using the `hogcaster_increment_broadcast_stats` SQL function for atomicity.
 
 ### Progress API
 

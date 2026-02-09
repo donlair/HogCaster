@@ -1,5 +1,6 @@
 import { createAuthClient } from "@/lib/auth-client";
-import { createDbClient } from "@/lib/db";
+import { createDbClient, createWebhookDbClient } from "@/lib/db";
+import { T } from "@/lib/db-schema";
 import { inngest } from "@/inngest/client";
 import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
 import { createBroadcastManager } from "@/modules/broadcast-manager";
@@ -33,7 +34,7 @@ async function loadPosthogClient(
   secretProvider: ReturnType<typeof createSecretProvider>
 ): Promise<PostHogClient | null> {
   const result = await db
-    .from("posthog_connections")
+    .from(T.POSTHOG_CONNECTIONS)
     .select("instance_url,project_id,api_key_secret_id,project_api_key_secret_id")
     .eq("singleton", true)
     .maybeSingle();
@@ -135,6 +136,7 @@ export function getModules(): AppModules {
   }
 
   const db = createDbClient();
+  const webhookDb = createWebhookDbClient() ?? db;
   const authClient = createAuthClient();
   const preferred = process.env.SECRET_PROVIDER === "encrypted_db" ? "encrypted_db" : "supabase_vault";
   const secretProvider = createSecretProvider(db, {
@@ -142,15 +144,16 @@ export function getModules(): AppModules {
     encryptionKeyBase64: process.env.SECRET_ENCRYPTION_KEY
   });
   const subscriptionManager = createSubscriptionManager(db);
+  const webhookSubscriptionManager = createSubscriptionManager(webhookDb);
   const posthogClient = createLazyPosthogClient(db, secretProvider);
   const webhookProcessor = createWebhookProcessor({
-    db,
-    subscriptionManager,
+    db: webhookDb,
+    subscriptionManager: webhookSubscriptionManager,
     webhookSecret: process.env.RESEND_WEBHOOK_SECRET ?? ""
   });
   const unsubscribeHandler = createUnsubscribeHandler({
-    db,
-    subscriptionManager
+    db: webhookDb,
+    subscriptionManager: webhookSubscriptionManager
   });
   const broadcastManager = createBroadcastManager({
     db,

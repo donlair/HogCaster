@@ -1,3 +1,4 @@
+import { T } from "@/lib/db-schema";
 import { createCompliancePreflight } from "@/modules/compliance-preflight";
 
 function createDbMock(options: {
@@ -26,8 +27,8 @@ function createDbMock(options: {
 
   return {
     from: vi.fn((table: string) => {
-      if (table === "broadcasts") return broadcastQuery;
-      if (table === "resend_connections") return resendQuery;
+      if (table === T.BROADCASTS) return broadcastQuery;
+      if (table === T.RESEND_CONNECTIONS) return resendQuery;
       throw new Error(`Unexpected table: ${table}`);
     })
   };

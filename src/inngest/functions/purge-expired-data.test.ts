@@ -1,3 +1,4 @@
+import { T } from "@/lib/db-schema";
 import { purgeExpiredData } from "./purge-expired-data";
 
 describe("purgeExpiredData", () => {
@@ -10,7 +11,7 @@ describe("purgeExpiredData", () => {
           lt: (column: string, cutoff: string) => {
             calls.push({ table, column, cutoff });
             return {
-              select: async () => ({ data: Array(table === "broadcast_sends" ? 3 : table === "webhook_events" ? 2 : 1).fill({ id: "x" }) })
+              select: async () => ({ data: Array(table === T.BROADCAST_SENDS ? 3 : table === T.WEBHOOK_EVENTS ? 2 : 1).fill({ id: "x" }) })
             };
           }
         })
@@ -23,12 +24,12 @@ describe("purgeExpiredData", () => {
     expect(result).toEqual({ broadcast_sends: 3, webhook_events: 2, soft_bounces: 1 });
 
     const byTable = Object.fromEntries(calls.map((entry) => [entry.table, entry]));
-    expect(byTable.broadcast_sends?.column).toBe("created_at");
-    expect(byTable.webhook_events?.column).toBe("processed_at");
-    expect(byTable.soft_bounces?.column).toBe("bounced_at");
+    expect(byTable[T.BROADCAST_SENDS]?.column).toBe("created_at");
+    expect(byTable[T.WEBHOOK_EVENTS]?.column).toBe("processed_at");
+    expect(byTable[T.SOFT_BOUNCES]?.column).toBe("bounced_at");
 
-    expect(byTable.broadcast_sends?.cutoff).toBe("2025-11-09T12:00:00.000Z");
-    expect(byTable.webhook_events?.cutoff).toBe("2026-01-08T12:00:00.000Z");
-    expect(byTable.soft_bounces?.cutoff).toBe("2026-01-08T12:00:00.000Z");
+    expect(byTable[T.BROADCAST_SENDS]?.cutoff).toBe("2025-11-09T12:00:00.000Z");
+    expect(byTable[T.WEBHOOK_EVENTS]?.cutoff).toBe("2026-01-08T12:00:00.000Z");
+    expect(byTable[T.SOFT_BOUNCES]?.cutoff).toBe("2026-01-08T12:00:00.000Z");
   });
 });

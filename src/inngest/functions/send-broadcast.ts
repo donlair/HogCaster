@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDbClient } from "@/lib/db";
+import { T } from "@/lib/db-schema";
 import { inngest } from "@/inngest/client";
 import { createPostHogClient, type PostHogClient, type PostHogMember } from "@/modules/posthog-client";
 import { createSecretProvider, type SecretProvider } from "@/modules/secrets";
@@ -66,7 +67,7 @@ function asCandidate(member: PostHogMember): Candidate | null {
 
 async function getBroadcast(db: SupabaseClient, broadcastId: string): Promise<BroadcastRow> {
   const result = await db
-    .from("broadcasts")
+    .from(T.BROADCASTS)
     .select("id,cohort_id,status")
     .eq("id", broadcastId)
     .single();
@@ -84,7 +85,7 @@ async function getOrCreateRun(
   runKey: string
 ): Promise<RunRow> {
   const existing = await db
-    .from("broadcast_runs")
+    .from(T.BROADCAST_RUNS)
     .select("id,run_key,status,processed_count,enqueued_count")
     .eq("broadcast_id", broadcastId)
     .eq("run_key", runKey)
@@ -99,7 +100,7 @@ async function getOrCreateRun(
   }
 
   const inserted = await db
-    .from("broadcast_runs")
+    .from(T.BROADCAST_RUNS)
     .insert({
       broadcast_id: broadcastId,
       run_key: runKey,
@@ -122,7 +123,7 @@ async function markRun(
   runId: string,
   patch: Record<string, unknown>
 ): Promise<void> {
-  const result = await db.from("broadcast_runs").update(patch).eq("id", runId);
+  const result = await db.from(T.BROADCAST_RUNS).update(patch).eq("id", runId);
   if (result.error) {
     throw new Error(`Failed to update broadcast run: ${result.error.message}`);
   }
@@ -164,7 +165,7 @@ async function processCandidateChunk(
     }));
 
     const upsert = await deps.db
-      .from("broadcast_sends")
+      .from(T.BROADCAST_SENDS)
       .upsert(rows, { onConflict: "broadcast_id,recipient_email" });
     if (upsert.error) {
       throw new Error(`Failed to enqueue broadcast sends: ${upsert.error.message}`);
@@ -274,7 +275,7 @@ export async function orchestrateBroadcastSend(
 
 async function loadPostHogClient(db: SupabaseClient, secretProvider: SecretProvider): Promise<PostHogClient> {
   const connectionResult = await db
-    .from("posthog_connections")
+    .from(T.POSTHOG_CONNECTIONS)
     .select("instance_url,project_id,api_key_secret_id,project_api_key_secret_id")
     .eq("singleton", true)
     .maybeSingle();

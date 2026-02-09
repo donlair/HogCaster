@@ -267,16 +267,16 @@ SELECT
   b.name AS broadcast_name,
   s.id AS subscription_id,
   s.status AS subscription_status
-FROM broadcast_sends bs
-JOIN broadcasts b ON bs.broadcast_id = b.id
-LEFT JOIN subscriptions s ON s.email = bs.email
+FROM hogcaster_broadcast_sends bs
+JOIN hogcaster_broadcasts b ON bs.broadcast_id = b.id
+LEFT JOIN hogcaster_subscriptions s ON s.email = bs.email
 WHERE bs.id = $1;
 ```
 
 ### Update Subscription Status
 
 ```sql
-UPDATE subscriptions
+UPDATE hogcaster_subscriptions
 SET
   status = 'unsubscribed',
   unsubscribed_at = NOW(),
@@ -288,7 +288,7 @@ RETURNING *;
 ### Create Subscription If Not Exists
 
 ```sql
-INSERT INTO subscriptions (
+INSERT INTO hogcaster_subscriptions (
   posthog_distinct_id,
   email,
   status,

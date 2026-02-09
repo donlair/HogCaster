@@ -8,47 +8,67 @@ function readMigration(fileName: string): string {
 }
 
 describe("schema migrations", () => {
-  it("uses split migration files in order", () => {
+  it("uses a single consolidated migration file", () => {
     const files = fs
       .readdirSync(migrationsDir)
       .filter((name) => name.endsWith(".sql"))
       .sort();
 
-    expect(files).toEqual([
-      "20260204000001_core_tables.sql",
-      "20260204000002_secrets.sql",
-      "20260204000003_constraints_indexes.sql",
-      "20260204000004_functions_triggers.sql",
-      "20260204000005_rls_policies.sql",
-      "20260207000001_update_sent_broadcast_sends.sql"
-    ]);
+    expect(files).toEqual(["20260210000001_initial_schema.sql"]);
   });
 
-  it("includes 1M+ orchestration primitives", () => {
-    const core = readMigration("20260204000001_core_tables.sql");
-    const constraints = readMigration("20260204000003_constraints_indexes.sql");
-    const functions = readMigration("20260204000004_functions_triggers.sql");
+  const sql = readMigration("20260210000001_initial_schema.sql");
 
-    expect(core).toContain("CREATE TABLE broadcast_runs");
-    expect(constraints).toContain("uq_broadcast_sends_recipient_per_broadcast");
-    expect(functions).toContain("claim_pending_broadcast_sends");
-    expect(functions).toContain("FOR UPDATE SKIP LOCKED");
+  it("creates all hogcaster_ prefixed tables", () => {
+    const tables = [
+      "hogcaster_admin_config",
+      "hogcaster_app_secrets",
+      "hogcaster_posthog_connections",
+      "hogcaster_resend_connections",
+      "hogcaster_subscriptions",
+      "hogcaster_broadcasts",
+      "hogcaster_broadcast_runs",
+      "hogcaster_broadcast_sends",
+      "hogcaster_webhook_events",
+      "hogcaster_soft_bounces",
+    ];
+    for (const table of tables) {
+      expect(sql).toContain(`CREATE TABLE ${table}`);
+    }
   });
 
-  it("includes secret metadata and vault wrappers", () => {
-    const secrets = readMigration("20260204000002_secrets.sql");
+  it("includes orchestration primitives", () => {
+    expect(sql).toContain("hogcaster_claim_pending_broadcast_sends");
+    expect(sql).toContain("hogcaster_update_sent_broadcast_sends");
+    expect(sql).toContain("FOR UPDATE SKIP LOCKED");
+    expect(sql).toContain("uq_broadcast_sends_recipient_per_broadcast");
+  });
 
-    expect(secrets).toContain("CREATE TABLE app_secrets");
-    expect(secrets).toContain("vault_create_secret");
-    expect(secrets).toContain("vault_read_secret");
-    expect(secrets).toContain("vault_update_secret");
+  it("includes vault wrapper functions", () => {
+    expect(sql).toContain("hogcaster_vault_create_secret");
+    expect(sql).toContain("hogcaster_vault_read_secret");
+    expect(sql).toContain("hogcaster_vault_update_secret");
   });
 
   it("enables RLS with admin and service policies", () => {
-    const rls = readMigration("20260204000005_rls_policies.sql");
+    expect(sql).toContain(
+      "ALTER TABLE hogcaster_app_secrets ENABLE ROW LEVEL SECURITY"
+    );
+    expect(sql).toContain("CREATE POLICY broadcasts_admin");
+    expect(sql).toContain("CREATE POLICY webhook_events_service");
+  });
 
-    expect(rls).toContain("ALTER TABLE app_secrets ENABLE ROW LEVEL SECURITY");
-    expect(rls).toContain("CREATE POLICY broadcasts_admin");
-    expect(rls).toContain("CREATE POLICY webhook_events_service");
+  it("creates webhook role with scoped permissions", () => {
+    expect(sql).toContain("CREATE ROLE hogcaster_webhook");
+    expect(sql).toContain("GRANT hogcaster_webhook TO authenticator");
+    expect(sql).toContain(
+      "GRANT INSERT, SELECT ON hogcaster_webhook_events TO hogcaster_webhook"
+    );
+    expect(sql).toContain(
+      "GRANT SELECT, UPDATE ON hogcaster_broadcast_sends TO hogcaster_webhook"
+    );
+    expect(sql).toContain(
+      "GRANT SELECT ON hogcaster_broadcasts TO hogcaster_webhook"
+    );
   });
 });

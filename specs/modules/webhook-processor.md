@@ -527,15 +527,17 @@ PostHog forwarding failures are **logged but never block** webhook processing. R
 
 When processing a webhook event, the following operations **must be atomic** (wrapped in a single database transaction):
 
-1. Insert into `webhook_events` (deduplication record)
-2. Update `broadcast_sends` status and timestamp
-3. Call `increment_broadcast_stats()` for aggregate stats
+1. Insert into `hogcaster_webhook_events` (deduplication record)
+2. Update `hogcaster_broadcast_sends` status and timestamp
+3. Call `hogcaster_increment_broadcast_stats()` for aggregate stats
 4. Update subscription status (for bounce/complaint events)
 
 If any step fails, the entire transaction rolls back. This ensures:
 - No partial state updates (e.g., stats incremented but send not updated)
 - Deduplication record is only committed if processing succeeds
 - Subscription status is consistent with send status
+
+All these tables are accessible via both the service role key and the `hogcaster_webhook` role.
 
 ### Database Failure Behavior
 
@@ -741,7 +743,7 @@ Resend may deliver webhook events out of order. For example, an `email.opened` e
 Multiple webhooks for the same email may arrive simultaneously (e.g., `delivered` and `opened` within milliseconds). The database transaction with the `webhook_events` UNIQUE constraint handles this:
 
 - First event: Succeeds, processes normally
-- Concurrent event: The `INSERT INTO webhook_events` fails with a unique constraint violation → treated as duplicate → returns 200
+- Concurrent event: The `INSERT INTO hogcaster_webhook_events` fails with a unique constraint violation → treated as duplicate → returns 200
 
 ### Observability
 
@@ -778,7 +780,7 @@ logger.error('Webhook processing failed', {
 
 ## Persistent Deduplication
 
-In addition to in-memory deduplication, the processor stores processed event IDs in the `webhook_events` table for persistent deduplication across serverless function invocations. See [Data Schema Spec](../data/schema.md) for the `webhook_events` table definition.
+In addition to in-memory deduplication, the processor stores processed event IDs in the `hogcaster_webhook_events` table for persistent deduplication across serverless function invocations. See [Data Schema Spec](../data/schema.md) for the `hogcaster_webhook_events` table definition.
 
 ## See Also
 
@@ -786,4 +788,4 @@ In addition to in-memory deduplication, the processor stores processed event IDs
 - [Event Forwarder Spec](./event-forwarder.md) - Transforms events to PostHog format
 - [Subscription Manager Spec](./subscription-manager.md) - Handles bounce/complaint events
 - [Security Spec](../auth/security.md) - Webhook signature verification and replay protection
-- [Data Schema Spec](../data/schema.md) - `webhook_events` table for idempotency
+- [Data Schema Spec](../data/schema.md) - `hogcaster_webhook_events` table for idempotency

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { T } from "@/lib/db-schema";
 import { createWebhookProcessor } from "./processor";
 
 function makeSvixSecret(): string {
@@ -15,13 +16,13 @@ function sign(secret: string, id: string, timestamp: string, body: string): stri
 function createDeps() {
   const db = {
     from: vi.fn((table: string) => {
-      if (table === "webhook_events") {
+      if (table === T.WEBHOOK_EVENTS) {
         return {
           insert: vi.fn(async () => ({ error: null }))
         };
       }
 
-      if (table === "broadcast_sends") {
+      if (table === T.BROADCAST_SENDS) {
         return {
           update: vi.fn(() => ({
             eq: vi.fn(() => ({
@@ -112,13 +113,13 @@ describe("webhook processor", () => {
 
     const db = {
       from: vi.fn((table: string) => {
-        if (table === "webhook_events") {
+        if (table === T.WEBHOOK_EVENTS) {
           return {
             insert: vi.fn(async () => ({ error: { code: "23505", message: "duplicate" } }))
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             update: vi.fn(() => ({
               eq: vi.fn(() => ({

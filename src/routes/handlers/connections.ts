@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { json } from "@/lib/http";
+import { T } from "@/lib/db-schema";
 import { parseJsonWithSchema } from "@/lib/validation";
 import { createPostHogClient } from "@/modules/posthog-client";
 import { createResendClient } from "@/modules/resend-client";
@@ -16,12 +17,12 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
     status: async (): Promise<Response> => {
       const [posthogResult, resendResult] = await Promise.all([
         deps.db
-          .from("posthog_connections")
+          .from(T.POSTHOG_CONNECTIONS)
           .select("instance_url, project_id")
           .eq("singleton", true)
           .maybeSingle(),
         deps.db
-          .from("resend_connections")
+          .from(T.RESEND_CONNECTIONS)
           .select("from_email, from_name")
           .eq("singleton", true)
           .maybeSingle()
@@ -92,7 +93,7 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
         return json({ error: "Failed to persist PostHog project API key", details: writeSecret.error }, { status: 500 });
       }
 
-      const result = await deps.db.from("posthog_connections").upsert(
+      const result = await deps.db.from(T.POSTHOG_CONNECTIONS).upsert(
         {
           singleton: true,
           instance_url: payload.instanceUrl,
@@ -117,7 +118,7 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
     },
 
     deletePosthog: async (): Promise<Response> => {
-      const result = await deps.db.from("posthog_connections").delete().eq("singleton", true);
+      const result = await deps.db.from(T.POSTHOG_CONNECTIONS).delete().eq("singleton", true);
       if (result.error) {
         return json({ error: "Failed to delete PostHog connection" }, { status: 500 });
       }
@@ -147,7 +148,7 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
         return json({ error: "Failed to persist Resend API key", details: secret.error }, { status: 500 });
       }
 
-      const result = await deps.db.from("resend_connections").upsert(
+      const result = await deps.db.from(T.RESEND_CONNECTIONS).upsert(
         {
           singleton: true,
           api_key_secret_id: secret.value.id,
@@ -171,7 +172,7 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
     },
 
     deleteResend: async (): Promise<Response> => {
-      const result = await deps.db.from("resend_connections").delete().eq("singleton", true);
+      const result = await deps.db.from(T.RESEND_CONNECTIONS).delete().eq("singleton", true);
       if (result.error) {
         return json({ error: "Failed to delete Resend connection" }, { status: 500 });
       }

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { F, T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type { SecretDescriptor, SecretProvider } from "./types";
 
@@ -42,7 +43,7 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
   return {
     async upsertSecret({ name, value, description }): Promise<Result<SecretDescriptor, ModuleError>> {
       const existingResult = await db
-        .from("app_secrets")
+        .from(T.APP_SECRETS)
         .select("id, vault_secret_id")
         .eq("name", name)
         .maybeSingle();
@@ -54,7 +55,7 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
       const existingRaw = existingResult.data;
       const existing = isAppSecretPointerRow(existingRaw) ? existingRaw : null;
       if (existing?.vault_secret_id) {
-        const update = await db.rpc("vault_update_secret", {
+        const update = await db.rpc(F.VAULT_UPDATE_SECRET, {
           secret_id: existing.vault_secret_id,
           new_secret: value
         });
@@ -66,7 +67,7 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
         return ok({ id: existing.id, provider: "supabase_vault", name });
       }
 
-      const created = await db.rpc("vault_create_secret", {
+      const created = await db.rpc(F.VAULT_CREATE_SECRET, {
         secret: value,
         name,
         description: description ?? ""
@@ -78,7 +79,7 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
 
       const vaultSecretId = String(created.data);
 
-      const upsert = await db.from("app_secrets").upsert(
+      const upsert = await db.from(T.APP_SECRETS).upsert(
         {
           name,
           provider: "supabase_vault",
@@ -102,7 +103,7 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
 
     async readSecret(secretId: string): Promise<Result<string, ModuleError>> {
       const record = await db
-        .from("app_secrets")
+        .from(T.APP_SECRETS)
         .select("vault_secret_id")
         .eq("id", secretId)
         .single();
@@ -120,7 +121,7 @@ export function createSupabaseVaultProvider(db: SupabaseClient): SecretProvider 
         return err(toError("NOT_FOUND", "Vault secret pointer missing", { secretId }));
       }
 
-      const secret = await db.rpc("vault_read_secret", { secret_id: vaultSecretId });
+      const secret = await db.rpc(F.VAULT_READ_SECRET, { secret_id: vaultSecretId });
       if (secret.error || !secret.data) {
         return err(toError("SECRET_READ_FAILED", "Failed to read vault secret", { error: secret.error?.message }));
       }

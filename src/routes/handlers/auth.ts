@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { json } from "@/lib/http";
+import { T } from "@/lib/db-schema";
 import { parseJsonWithSchema } from "@/lib/validation";
 import { loginSchema, resetPasswordSchema, signupSchema } from "@/routes/schemas";
 
@@ -28,7 +29,7 @@ export function createAuthHandlers(deps: AuthHandlersDeps) {
       }
 
       const adminInsert = await deps.db
-        .from("admin_config")
+        .from(T.ADMIN_CONFIG)
         .insert({ id: true, admin_user_id: created.data.user.id });
 
       if (adminInsert.error) {

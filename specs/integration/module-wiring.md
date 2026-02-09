@@ -228,9 +228,9 @@ HTTP POST /api/webhooks/resend
   │     → Return 200 if duplicate
   │
   ├─ 4. BEGIN TRANSACTION
-  │     ├─ Insert into webhook_events (dedup record)
-  │     ├─ Update broadcast_sends (status + timestamp)
-  │     ├─ Update broadcasts stats (increment_broadcast_stats)
+  │     ├─ Insert into hogcaster_webhook_events (dedup record)
+  │     ├─ Update hogcaster_broadcast_sends (status + timestamp)
+  │     ├─ Update broadcasts stats (hogcaster_increment_broadcast_stats)
   │     ├─ Update subscription status (if bounce/complaint)
   │     └─ COMMIT
   │
@@ -284,7 +284,7 @@ async function handleResendWebhook(req: Request, ctx: RequestContext): Promise<R
       await tx.broadcastSends.updateStatus(send.id, event.type, event.createdAt);
 
       // Increment broadcast aggregate stats
-      await tx.query('SELECT increment_broadcast_stats($1, ...)', [send.broadcast_id, ...]);
+      await tx.query('SELECT hogcaster_increment_broadcast_stats($1, ...)', [send.broadcast_id, ...]);
     }
 
     // Handle bounce/complaint → subscription update
@@ -702,9 +702,9 @@ function handleModuleError(error: { code: string; message: string }, req: Reques
 
 | Operation | Transaction Scope | Reason |
 |-----------|------------------|--------|
-| Webhook processing | `webhook_events` INSERT + `broadcast_sends` UPDATE + stats increment | Must be atomic; partial commit could cause dedup to pass but status not updated |
-| Broadcast delete | `broadcasts` DELETE + `broadcast_sends` DELETE | Cascade must be atomic |
-| Connection save | Vault secret INSERT + `*_connections` UPSERT | API key and connection record must be saved together |
+| Webhook processing | `hogcaster_webhook_events` INSERT + `hogcaster_broadcast_sends` UPDATE + stats increment | Must be atomic; partial commit could cause dedup to pass but status not updated |
+| Broadcast delete | `hogcaster_broadcasts` DELETE + `hogcaster_broadcast_sends` DELETE | Cascade must be atomic |
+| Connection save | Vault secret INSERT + `hogcaster_*_connections` UPSERT | API key and connection record must be saved together |
 
 ### Rollback Behavior
 
@@ -713,7 +713,7 @@ function handleModuleError(error: { code: string; message: string }, req: Reques
 await db.transaction(async (tx) => {
   await tx.webhookEvents.insert({ event_id: svixId, event_type: eventType });
   await tx.broadcastSends.updateStatus(sendId, eventType, timestamp);
-  await tx.query('SELECT increment_broadcast_stats($1, $2)', [broadcastId, eventType]);
+  await tx.query('SELECT hogcaster_increment_broadcast_stats($1, $2)', [broadcastId, eventType]);
   // If any step fails, all changes are rolled back
   // The webhook will be retried by Resend and the dedup check will pass on retry
 });
@@ -789,7 +789,7 @@ Repository methods accept an optional `tx` parameter (database transaction handl
 // Pattern: repository methods accept optional transaction
 async update(id: string, data: Partial<Broadcast>, tx?: DatabaseTransaction) {
   const client = tx ?? db;
-  return client.from('broadcasts').update(data).eq('id', id);
+  return client.from('hogcaster_broadcasts').update(data).eq('id', id);
 }
 
 // Module manager methods that need transactions create them
@@ -898,8 +898,8 @@ HogCaster uses deterministic idempotency keys at every boundary where duplicate 
 | Inngest step memoization | Step ID (e.g., `'load-broadcast'`) | Completed steps not re-executed on function retry |
 | Email sends (Resend batch API) | `${broadcastId}-batch-${batchIndex}` | `Idempotency-Key` HTTP request header; Resend deduplicates within 24h |
 | Gmail threading prevention | `${broadcastId}-${posthogDistinctId}` | `X-Entity-Ref-ID` email header; prevents Gmail from collapsing unrelated broadcasts into one thread |
-| `broadcast_sends` records | `${broadcastId}-${email}` | `ON CONFLICT (idempotency_key) DO NOTHING`; defense-in-depth alongside Inngest-native dedup |
-| Webhook deduplication | `svix-id` header value | Lookup in `webhook_events` table before processing |
+| `hogcaster_broadcast_sends` records | `${broadcastId}-${email}` | `ON CONFLICT (idempotency_key) DO NOTHING`; defense-in-depth alongside Inngest-native dedup |
+| Webhook deduplication | `svix-id` header value | Lookup in `hogcaster_webhook_events` table before processing |
 | PostHog event capture | `email_id` + event type | PostHog deduplicates by distinct_id + event + timestamp |
 
 ### Resend Webhook Delivery Guarantees
@@ -915,7 +915,7 @@ Resend uses Svix for webhook delivery, which provides **at-least-once** delivery
 | Failure criteria | Non-2xx response, connection timeout, or no response |
 | Maximum delivery window | ~24 hours from initial attempt |
 
-**Required dedup behavior:** Because Resend guarantees at-least-once delivery, the webhook processor **must** check the `webhook_events` table for the `svix-id` before processing. Duplicate webhooks must return 200 without re-processing.
+**Required dedup behavior:** Because Resend guarantees at-least-once delivery, the webhook processor **must** check the `hogcaster_webhook_events` table for the `svix-id` before processing. Duplicate webhooks must return 200 without re-processing.
 
 ### Out-of-Order Event Handling
 
@@ -931,7 +931,7 @@ async function updateSendStatus(
   // Only update if the new event is more recent than the current status
   // This handles out-of-order delivery gracefully
   await db.query(`
-    UPDATE broadcast_sends
+    UPDATE hogcaster_broadcast_sends
     SET status = $1, status_updated_at = $2
     WHERE id = $3
     AND (status_updated_at IS NULL OR status_updated_at < $2)
@@ -967,8 +967,8 @@ const TERMINAL_EVENTS = ['email.bounced', 'email.complained', 'email.failed'];
 The combination of three mechanisms provides complete replay protection:
 
 1. **Timestamp validation**: Reject webhooks with `svix-timestamp` older than 5 minutes (see [Security Spec](../auth/security.md))
-2. **Event deduplication**: Check `webhook_events` table by `svix-id` before processing
-3. **Idempotent database operations**: `broadcast_sends` uses timestamp comparison for status updates
+2. **Event deduplication**: Check `hogcaster_webhook_events` table by `svix-id` before processing
+3. **Idempotent database operations**: `hogcaster_broadcast_sends` uses timestamp comparison for status updates
 
 ## See Also
 

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { F, T } from "../../src/lib/db-schema";
 
 interface Config {
   totalSends: number;
@@ -40,7 +41,7 @@ function percentile(values: number[], p: number): number {
 
 async function createBroadcast(db: SupabaseClient): Promise<string> {
   const result = await db
-    .from("broadcasts")
+    .from(T.BROADCASTS)
     .insert({
       name: "DB Load Profile",
       subject: "Load Test",
@@ -80,7 +81,7 @@ async function seedSends(db: SupabaseClient, broadcastId: string, total: number)
       };
     });
 
-    const result = await db.from("broadcast_sends").insert(rows);
+    const result = await db.from(T.BROADCAST_SENDS).insert(rows);
     if (result.error) {
       throw new Error(`Failed to seed broadcast_sends: ${result.error.message}`);
     }
@@ -98,7 +99,7 @@ async function workerLoop(
 
   while (true) {
     const claimStarted = performance.now();
-    const claim = await db.rpc("claim_pending_broadcast_sends", {
+    const claim = await db.rpc(F.CLAIM_PENDING_BROADCAST_SENDS, {
       p_broadcast_id: broadcastId,
       p_limit: claimLimit
     });
@@ -116,7 +117,7 @@ async function workerLoop(
     const ids = rows.map((row) => row.id);
     const updateStarted = performance.now();
     const update = await db
-      .from("broadcast_sends")
+      .from(T.BROADCAST_SENDS)
       .update({
         status: "sent",
         sent_at: new Date().toISOString(),
@@ -134,7 +135,7 @@ async function workerLoop(
 }
 
 async function cleanup(db: SupabaseClient, broadcastId: string): Promise<void> {
-  await db.from("broadcasts").delete().eq("id", broadcastId);
+  await db.from(T.BROADCASTS).delete().eq("id", broadcastId);
 }
 
 async function main(): Promise<void> {

@@ -1,3 +1,4 @@
+import { T } from "@/lib/db-schema";
 import { orchestrateBroadcastSend } from "./send-broadcast";
 
 function createMember(email: string) {
@@ -12,7 +13,7 @@ describe("orchestrateBroadcastSend", () => {
 
     const db = {
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -25,7 +26,7 @@ describe("orchestrateBroadcastSend", () => {
           };
         }
 
-        if (table === "broadcast_runs") {
+        if (table === T.BROADCAST_RUNS) {
           return {
             select: () => ({
               eq: () => ({
@@ -57,7 +58,7 @@ describe("orchestrateBroadcastSend", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             upsert: async (rows: unknown[]) => {
               upserts.push(...rows);
@@ -114,7 +115,7 @@ describe("orchestrateBroadcastSend", () => {
 
     const db = {
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -127,7 +128,7 @@ describe("orchestrateBroadcastSend", () => {
           };
         }
 
-        if (table === "broadcast_runs") {
+        if (table === T.BROADCAST_RUNS) {
           return {
             select: () => ({
               eq: () => ({
@@ -159,7 +160,7 @@ describe("orchestrateBroadcastSend", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             upsert: async () => ({ error: null })
           };

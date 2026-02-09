@@ -220,7 +220,7 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 ```
 
-**Migration:** These functions are created in the initial migration `20260204000001_initial_schema.sql`.
+**Migration:** These functions are created in the consolidated migration `20260210000001_initial_schema.sql`.
 
 **Note:** These functions use `SECURITY DEFINER` to allow the application (via service role) to access Vault without granting direct access to the vault schema.
 

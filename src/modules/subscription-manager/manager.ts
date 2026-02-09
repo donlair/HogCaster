@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { T } from "@/lib/db-schema";
 import { err, ok, type ModuleError, type Result } from "@/lib/result";
 import type { SubscriptionManager, SubscriptionRecord, SubscriptionStatus } from "./types";
 
@@ -40,7 +41,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       const normalized = normalizeEmail(email);
 
       const result = await db
-        .from("subscriptions")
+        .from(T.SUBSCRIPTIONS)
         .upsert(
           {
             email: normalized,
@@ -54,7 +55,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
       if (result.error || !result.data) {
         const existing = await db
-          .from("subscriptions")
+          .from(T.SUBSCRIPTIONS)
           .select("id, email, status, posthog_distinct_id, created_at, updated_at")
           .eq("email", normalized)
           .single();
@@ -75,7 +76,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       }
 
       const normalized = emails.map(normalizeEmail);
-      const result = await db.from("subscriptions").select("email, status").in("email", normalized);
+      const result = await db.from(T.SUBSCRIPTIONS).select("email, status").in("email", normalized);
 
       if (result.error) {
         return err(toError("DATABASE_ERROR", "Failed to filter subscriptions", { error: result.error.message }));
@@ -91,7 +92,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
     async unsubscribe(email): Promise<Result<void, ModuleError>> {
       const result = await db
-        .from("subscriptions")
+        .from(T.SUBSCRIPTIONS)
         .update({ status: "unsubscribed", unsubscribed_at: new Date().toISOString() })
         .eq("email", normalizeEmail(email));
 
@@ -104,7 +105,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
     async resubscribe(email): Promise<Result<void, ModuleError>> {
       const result = await db
-        .from("subscriptions")
+        .from(T.SUBSCRIPTIONS)
         .update({ status: "subscribed" })
         .eq("email", normalizeEmail(email));
 
@@ -117,7 +118,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
     async isSubscribed(email): Promise<Result<boolean, ModuleError>> {
       const result = await db
-        .from("subscriptions")
+        .from(T.SUBSCRIPTIONS)
         .select("status")
         .eq("email", normalizeEmail(email))
         .maybeSingle();
@@ -136,7 +137,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       }
 
       const normalized = emails.map(normalizeEmail);
-      const result = await db.from("subscriptions").select("email, status").in("email", normalized);
+      const result = await db.from(T.SUBSCRIPTIONS).select("email, status").in("email", normalized);
 
       if (result.error) {
         return err(toError("DATABASE_ERROR", "Failed to list statuses", { error: result.error.message }));
@@ -155,7 +156,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
       if (eventType === "complained") {
         const result = await db
-          .from("subscriptions")
+          .from(T.SUBSCRIPTIONS)
           .update({ status: "complained", complained_at: new Date().toISOString() })
           .eq("email", normalized);
 
@@ -168,7 +169,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
       if (eventType === "bounce_hard") {
         const result = await db
-          .from("subscriptions")
+          .from(T.SUBSCRIPTIONS)
           .update({ status: "bounced", bounced_at: new Date().toISOString() })
           .eq("email", normalized);
 
@@ -180,7 +181,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       }
 
       const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const byEmail = await db.from("subscriptions").select("posthog_distinct_id").eq("email", normalized).maybeSingle();
+      const byEmail = await db.from(T.SUBSCRIPTIONS).select("posthog_distinct_id").eq("email", normalized).maybeSingle();
       if (byEmail.error) {
         return err(toError("DATABASE_ERROR", "Failed to lookup subscription", { error: byEmail.error.message }));
       }
@@ -188,13 +189,13 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       const distinctId = hasPosthogDistinctId(byEmail.data)
         ? byEmail.data.posthog_distinct_id ?? normalized
         : normalized;
-      const insertResult = await db.from("soft_bounces").insert({ posthog_distinct_id: distinctId, bounced_at: new Date().toISOString() });
+      const insertResult = await db.from(T.SOFT_BOUNCES).insert({ posthog_distinct_id: distinctId, bounced_at: new Date().toISOString() });
       if (insertResult.error) {
         console.warn("Failed to insert soft_bounce record", { email: normalized, error: insertResult.error.message });
       }
 
       const countResult = await db
-        .from("soft_bounces")
+        .from(T.SOFT_BOUNCES)
         .select("id", { count: "exact", head: true })
         .eq("posthog_distinct_id", distinctId)
         .gte("bounced_at", sevenDaysAgo);
@@ -205,7 +206,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
       if ((countResult.count ?? 0) >= 3) {
         const update = await db
-          .from("subscriptions")
+          .from(T.SUBSCRIPTIONS)
           .update({ status: "bounced", bounced_at: new Date().toISOString(), soft_bounced_at: new Date().toISOString() })
           .eq("email", normalized);
 
@@ -214,7 +215,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
         }
       } else {
         const softUpdate = await db
-          .from("subscriptions")
+          .from(T.SUBSCRIPTIONS)
           .update({ status: "soft_bounced", soft_bounced_at: new Date().toISOString() })
           .eq("email", normalized);
         if (softUpdate.error) {
@@ -231,7 +232,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       const to = offset + limit - 1;
 
       let query = db
-        .from("subscriptions")
+        .from(T.SUBSCRIPTIONS)
         .select("id, email, status, posthog_distinct_id, created_at, updated_at", { count: "exact" })
         .order("created_at", { ascending: false })
         .range(offset, to);
@@ -267,7 +268,7 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
 
       for (const status of statuses) {
         const result = await db
-          .from("subscriptions")
+          .from(T.SUBSCRIPTIONS)
           .select("id", { count: "exact", head: true })
           .eq("status", status);
 

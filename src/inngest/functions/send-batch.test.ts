@@ -1,4 +1,5 @@
 import { NonRetriableError, RetryAfterError } from "inngest";
+import { F, T } from "@/lib/db-schema";
 import { processBroadcastBatch, handleSendBatchFailure } from "./send-batch";
 
 describe("processBroadcastBatch", () => {
@@ -35,7 +36,7 @@ describe("processBroadcastBatch", () => {
     const db = {
       rpc: async (name: string, args: Record<string, unknown>) => {
         rpcCalls.push({ name, args });
-        if (name === "claim_pending_broadcast_sends") {
+        if (name === F.CLAIM_PENDING_BROADCAST_SENDS) {
           return {
             data: [
               { id: "s1", recipient_email: "a@example.com", posthog_distinct_id: null },
@@ -44,13 +45,13 @@ describe("processBroadcastBatch", () => {
             error: null
           };
         }
-        if (name === "update_sent_broadcast_sends") {
+        if (name === F.UPDATE_SENT_BROADCAST_SENDS) {
           return { data: null, error: null };
         }
         return { data: null, error: null };
       },
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -80,7 +81,7 @@ describe("processBroadcastBatch", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({
@@ -120,7 +121,7 @@ describe("processBroadcastBatch", () => {
     expect(result.claimed).toBe(2);
     expect(result.sent).toBe(2);
 
-    const updateRpc = rpcCalls.find((c) => c.name === "update_sent_broadcast_sends");
+    const updateRpc = rpcCalls.find((c) => c.name === F.UPDATE_SENT_BROADCAST_SENDS);
     expect(updateRpc).toBeDefined();
     expect(updateRpc?.args.p_sends).toEqual([
       { id: "s1", resend_email_id: "re_1" },
@@ -139,7 +140,7 @@ describe("processBroadcastBatch", () => {
     const db = {
       rpc: async () => ({ data: [], error: null }),
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -169,7 +170,7 @@ describe("processBroadcastBatch", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({
@@ -233,7 +234,7 @@ describe("processBroadcastBatch", () => {
         error: null,
       }),
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -260,7 +261,7 @@ describe("processBroadcastBatch", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({
@@ -324,7 +325,7 @@ describe("processBroadcastBatch", () => {
         error: null,
       }),
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -351,7 +352,7 @@ describe("processBroadcastBatch", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({
@@ -418,7 +419,7 @@ describe("processBroadcastBatch", () => {
         error: null,
       }),
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -445,7 +446,7 @@ describe("processBroadcastBatch", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({
@@ -511,7 +512,7 @@ describe("processBroadcastBatch", () => {
         error: null,
       }),
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -538,7 +539,7 @@ describe("processBroadcastBatch", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({
@@ -576,7 +577,7 @@ describe("processBroadcastBatch", () => {
     const db = {
       rpc: async () => ({ data: [], error: null }),
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -630,7 +631,7 @@ describe("processBroadcastBatch", () => {
     function buildDbMock() {
       return {
         rpc: async (name: string) => {
-          if (name === "claim_pending_broadcast_sends") {
+          if (name === F.CLAIM_PENDING_BROADCAST_SENDS) {
             return {
               data: [{ id: "s1", recipient_email: "a@example.com", posthog_distinct_id: null }],
               error: null,
@@ -639,7 +640,7 @@ describe("processBroadcastBatch", () => {
           return { data: null, error: null };
         },
         from: (table: string) => {
-          if (table === "broadcasts") {
+          if (table === T.BROADCASTS) {
             return {
               select: () => ({
                 eq: () => ({
@@ -666,7 +667,7 @@ describe("processBroadcastBatch", () => {
             };
           }
 
-          if (table === "broadcast_sends") {
+          if (table === T.BROADCAST_SENDS) {
             return {
               select: () => ({
                 eq: () => ({
@@ -727,7 +728,7 @@ describe("handleSendBatchFailure", () => {
 
     const db = {
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -748,7 +749,7 @@ describe("handleSendBatchFailure", () => {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({

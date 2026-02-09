@@ -279,7 +279,7 @@ function normalizeEmail(email: string): string {
 // Applied in all email-based lookups
 async findByEmail(email: string): Promise<Subscription | null> {
   const normalized = normalizeEmail(email);
-  return db.from('subscriptions').select().eq('email', normalized).single();
+  return db.from('hogcaster_subscriptions').select().eq('email', normalized).single();
 }
 
 // Applied when creating new subscriptions
@@ -357,7 +357,7 @@ const SOFT_BOUNCE_WINDOW_DAYS = 7;  // Rolling window for counting bounces
 ```
 
 **Behavior:**
-1. Each `soft_bounce` event from the webhook processor records a row in the `soft_bounces` table
+1. Each `soft_bounce` event from the webhook processor records a row in the `hogcaster_soft_bounces` table
 2. On each new soft bounce, count recent bounces within the 7-day window for that subscription
 3. If the count reaches 3, set the subscription status to `soft_bounced` and set `soft_bounced_at` to the current timestamp
 4. The `soft_bounced` status is temporary — `filterSubscribed()` checks if the window has expired since the last bounce. If 7 days have passed with no new bounces, the person is treated as eligible
@@ -365,7 +365,7 @@ const SOFT_BOUNCE_WINDOW_DAYS = 7;  // Rolling window for counting bounces
 
 ### Soft Bounce Tracking
 
-Track soft bounces with individual records in the `soft_bounces` table:
+Track soft bounces with individual records in the `hogcaster_soft_bounces` table:
 
 ```typescript
 const SOFT_BOUNCE_THRESHOLD = 3;
@@ -376,10 +376,10 @@ const SOFT_BOUNCE_WINDOW_DAYS = 7;
 
 The canonical schema for all tables is defined in [Data Schema Spec](../data/schema.md). Key fields used by the subscription manager:
 
-- **`subscriptions`** table: `posthog_distinct_id`, `email`, `status`, `unsubscribed_at`, `bounced_at`, `soft_bounced_at`, `complained_at`, `updated_at`
-- **`soft_bounces`** table: `posthog_distinct_id`, `bounced_at`
+- **`hogcaster_subscriptions`** table: `posthog_distinct_id`, `email`, `status`, `unsubscribed_at`, `bounced_at`, `soft_bounced_at`, `complained_at`, `updated_at`
+- **`hogcaster_soft_bounces`** table: `posthog_distinct_id`, `bounced_at`
 
-See [Data Schema Spec — subscriptions](../data/schema.md#subscriptions) and [Data Schema Spec — soft_bounces](../data/schema.md#soft_bounces) for full column definitions, indexes, and constraints.
+See [Data Schema Spec — hogcaster_subscriptions](../data/schema.md#hogcaster_subscriptions) and [Data Schema Spec — hogcaster_soft_bounces](../data/schema.md#hogcaster_soft_bounces) for full column definitions, indexes, and constraints.
 
 ## Implementation Notes
 

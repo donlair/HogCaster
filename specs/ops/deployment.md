@@ -127,6 +127,7 @@ Both entry points share the same router from `src/routes/index.ts`. Only the HTT
 | `INNGEST_SIGNING_KEY` | Inngest signing key | `signkey-...` |
 | `APP_URL` | Public application URL (for CORS, unsubscribe links) | `https://hogcaster.app` |
 | `RESEND_WEBHOOK_SECRET` | Resend webhook signing secret | `whsec_...` |
+| `SUPABASE_WEBHOOK_KEY` | Supabase JWT for `hogcaster_webhook` role (webhook/unsubscribe endpoints) | `eyJ...` |
 
 ### Optional
 
@@ -164,6 +165,10 @@ RESEND_WEBHOOK_SECRET=
 APP_URL=http://localhost:3000
 PORT=3000
 LOG_LEVEL=debug
+
+# Webhook role (required — least-privilege role for webhook/unsubscribe endpoints)
+# Generate with: SUPABASE_JWT_SECRET=<secret> bun run scripts/generate-webhook-jwt.ts
+SUPABASE_WEBHOOK_KEY=
 ```
 
 **Note:** PostHog API key and Resend API key are stored encrypted in the database via Supabase Vault. They are entered through the `/setup` UI flow, not environment variables. See [Encryption Spec](../data/encryption.md).
@@ -200,9 +205,19 @@ SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'vault';
 -- Should return 1. The vault schema is created automatically when pgsodium is enabled.
 ```
 
-> **Note:** The Vault RPC functions (`vault_create_secret`, `vault_read_secret`, `vault_update_secret`) are **not** created manually. They are created by the database migrations when you run `supabase db push`. Do not attempt to create them by hand.
+> **Note:** The Vault RPC functions (`hogcaster_vault_create_secret`, `hogcaster_vault_read_secret`, `hogcaster_vault_update_secret`) are **not** created manually. They are created by the database migrations when you run `supabase db push`. Do not attempt to create them by hand.
 
 See [Encryption Spec](../data/encryption.md) for details on reading decrypted secrets. See [Encryption Spec](../data/encryption.md) for Vault RPC function definitions and usage patterns.
+
+### Webhook Role Setup
+
+The `hogcaster_webhook` Postgres role is created automatically by the consolidated migration `20260210000001_initial_schema.sql`. It provides least-privilege access for webhook and unsubscribe endpoints.
+
+To use it:
+
+1. Run `supabase db push` to apply the migration (creates the role and grants)
+2. Generate a JWT: `SUPABASE_JWT_SECRET=<your-jwt-secret> bun run scripts/generate-webhook-jwt.ts`
+3. Set the generated token as `SUPABASE_WEBHOOK_KEY` in your environment
 
 ### Database Migrations
 
@@ -501,8 +516,8 @@ After pushing migrations, verify they were applied:
 # Check migration status
 supabase migration list
 
-# Verify tables exist
-supabase db exec "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;"
+# Verify tables exist (all should have hogcaster_ prefix)
+supabase db exec "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE 'hogcaster_%' ORDER BY tablename;"
 
 # Verify Vault is working
 supabase db exec "SELECT count(*) FROM vault.secrets;"
@@ -534,6 +549,7 @@ Set all required env vars in the Vercel dashboard (Settings → Environment Vari
 - `INNGEST_SIGNING_KEY`
 - `APP_URL` (your production URL, e.g. `https://hogcaster.app`)
 - `RESEND_WEBHOOK_SECRET`
+- `SUPABASE_WEBHOOK_KEY` (generate with `scripts/generate-webhook-jwt.ts`)
 
 ### 3. Push Database Migrations
 
@@ -588,6 +604,7 @@ Vercel supports scoping environment variables to specific environments:
 | `RESEND_WEBHOOK_SECRET` | Production webhook secret | Test webhook secret | Test secret |
 | `INNGEST_EVENT_KEY` | Production event key | Branch event key | Dev server key |
 | `INNGEST_SIGNING_KEY` | Production signing key | Branch signing key | Dev server key |
+| `SUPABASE_WEBHOOK_KEY` | Production webhook JWT | Preview webhook JWT | Local webhook JWT |
 
 **Important:** Preview deployments must use a **separate Supabase project** (not the production database) to prevent test data from polluting production. Create a dedicated "hogcaster-preview" Supabase project for this purpose.
 

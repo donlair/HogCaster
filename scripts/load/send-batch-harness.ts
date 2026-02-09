@@ -1,3 +1,4 @@
+import { F, T } from "../../src/lib/db-schema";
 import { processBroadcastBatch } from "../../src/inngest/functions/send-batch";
 
 type SendStatus =
@@ -116,14 +117,14 @@ class InMemoryLoadDb {
   getClient() {
     return {
       rpc: async (name: string, args: Record<string, unknown>) => {
-        if (name !== "claim_pending_broadcast_sends") {
+        if (name !== F.CLAIM_PENDING_BROADCAST_SENDS) {
           return { data: null, error: { message: `Unknown rpc: ${name}` } };
         }
         const limit = Number(args.p_limit ?? 100);
         return { data: this.claim(limit), error: null };
       },
       from: (table: string) => {
-        if (table === "broadcasts") {
+        if (table === T.BROADCASTS) {
           return {
             select: () => ({
               eq: () => ({
@@ -150,7 +151,7 @@ class InMemoryLoadDb {
           };
         }
 
-        if (table === "broadcast_sends") {
+        if (table === T.BROADCAST_SENDS) {
           return {
             select: () => ({
               eq: () => ({
