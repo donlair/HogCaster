@@ -76,14 +76,20 @@ function listResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
 // ── Field maps for our TS types (runtime reflection impossible) ─────────────
 
 const TS_COHORT_FIELDS: Record<string, string> = {
-  id: "string | number",
-  name: "string | undefined",
+  id: "number",
+  name: "string",
+  count: "number | null",
+  is_static: "boolean",
+  is_calculating: "boolean",
+  created_at: "string",
 };
 
 const TS_MEMBER_FIELDS: Record<string, string> = {
-  distinct_id: "string | undefined",
-  email: "string | undefined",
-  properties: "Record<string, unknown> | undefined",
+  uuid: "string",
+  distinct_ids: "string[]",
+  properties: "Record<string, unknown>",
+  created_at: "string",
+  is_identified: "boolean",
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -133,45 +139,6 @@ function compareFields(
     }
   } else {
     console.log("\n  ✓ All TS type fields present in API response.");
-  }
-}
-
-function checkNamingMismatches(apiSample: Record<string, unknown>) {
-  const knownMismatches: Array<{
-    apiField: string;
-    tsField: string;
-    note: string;
-  }> = [];
-
-  if ("distinct_ids" in apiSample && !("distinct_id" in apiSample)) {
-    knownMismatches.push({
-      apiField: "distinct_ids",
-      tsField: "distinct_id",
-      note: "API returns array 'distinct_ids', TS type uses singular 'distinct_id'",
-    });
-  }
-
-  if (
-    "properties" in apiSample &&
-    typeof apiSample.properties === "object" &&
-    apiSample.properties !== null
-  ) {
-    const props = apiSample.properties as Record<string, unknown>;
-    if ("email" in props) {
-      knownMismatches.push({
-        apiField: "properties.email",
-        tsField: "email",
-        note: "Email lives inside 'properties' object, not at top level",
-      });
-    }
-  }
-
-  if (knownMismatches.length > 0) {
-    subsection("Naming / structure mismatches");
-    for (const m of knownMismatches) {
-      console.log(`  ⚠ ${m.note}`);
-      console.log(`    API: ${m.apiField}  →  TS: ${m.tsField}`);
-    }
   }
 }
 
@@ -292,29 +259,70 @@ async function main() {
   const sampleMember = rawMemberList.results[0] as Record<string, unknown>;
   console.log(`\n  Sample person (id=${sampleMember.id}, uuid="${sampleMember.uuid}"):`);
   compareFields("Member", TS_MEMBER_FIELDS, sampleMember);
-  checkNamingMismatches(sampleMember);
 
-  // ── Recommendations ─────────────────────────────────────────────────────
+  // ── Member extraction sample ──────────────────────────────────────────
 
-  section("RECOMMENDATIONS");
-  console.log(`
-  Based on the comparison above, consider updating:
+  section("MEMBER EXTRACTION SAMPLE (asCandidate pipeline)");
 
-  1. client.ts:
-     - listCohorts() uses /api/environments/ which 404s — switch to /api/projects/
-     - Add Zod validation at line 42 instead of 'as T' type assertion
+  const members = (rawMemberList.results as Record<string, unknown>[]).slice(0, 5);
+  console.log(
+    "\n  Showing first %d member(s) — extracted properties.email + distinct_ids[0]:\n",
+    members.length
+  );
+  console.log(`  ${"UUID".padEnd(40)} ${"distinct_ids[0]".padEnd(20)} properties.email`);
+  console.log(`  ${"─".repeat(38).padEnd(40)} ${"─".repeat(18).padEnd(20)} ${"─".repeat(30)}`);
 
-  2. PostHogCohort (types.ts):
-     - 'id' can stay 'number' (API returns number for cohorts)
-     - Make 'name' required (not optional) — API always returns it
-     - Add fields used downstream: is_calculating, is_static, count, created_at
+  for (const m of members) {
+    const uuid = String(m.uuid ?? "—").padEnd(40);
+    const distinctIds = Array.isArray(m.distinct_ids) ? m.distinct_ids : [];
+    const firstDistinctId = (distinctIds[0] ?? "—").padEnd(20);
+    const props = (m.properties ?? {}) as Record<string, unknown>;
+    const email = typeof props.email === "string" ? props.email : "—";
+    console.log(`  ${uuid} ${firstDistinctId} ${email}`);
+  }
 
-  3. PostHogMember (types.ts):
-     - Rename 'distinct_id' → 'distinct_ids' (string[]) to match API
-     - Remove top-level 'email' — access via properties.email instead
-     - 'id' is a string (UUID), not a number
-     - Add: uuid, created_at, is_identified, distinct_ids, name
-`);
+  // ── Summary ───────────────────────────────────────────────────────────
+
+  section("SUMMARY");
+
+  const checks = [
+    { label: "Cohort list Zod validation", pass: cohortListParse.success },
+    { label: "Member list Zod validation", pass: memberListParse.success },
+    { label: "client.listCohorts()", pass: clientCohorts.ok },
+    { label: "client.getCohortMembers()", pass: clientMembers.ok },
+  ];
+
+  // Check field alignment
+  const cohortApiKeys = Object.keys(sampleCohort);
+  const cohortTsKeys = Object.keys(TS_COHORT_FIELDS);
+  const cohortMissing = cohortTsKeys.filter((k) => !cohortApiKeys.includes(k));
+  checks.push({ label: "Cohort TS fields present in API", pass: cohortMissing.length === 0 });
+
+  const memberApiKeys = Object.keys(sampleMember);
+  const memberTsKeys = Object.keys(TS_MEMBER_FIELDS);
+  const memberMissing = memberTsKeys.filter((k) => !memberApiKeys.includes(k));
+  checks.push({ label: "Member TS fields present in API", pass: memberMissing.length === 0 });
+
+  // Check extraction works for at least one member
+  const hasExtractable = members.some((m) => {
+    const props = (m.properties ?? {}) as Record<string, unknown>;
+    return typeof props.email === "string" && Array.isArray(m.distinct_ids) && m.distinct_ids.length > 0;
+  });
+  checks.push({ label: "Email + distinct_id extractable", pass: hasExtractable });
+
+  console.log();
+  let allPassed = true;
+  for (const c of checks) {
+    const icon = c.pass ? "✓" : "✗";
+    console.log(`  ${icon} ${c.label}`);
+    if (!c.pass) allPassed = false;
+  }
+
+  console.log(
+    allPassed
+      ? "\n  All checks passed — TS types and API are aligned."
+      : "\n  Some checks failed — review the output above for details."
+  );
 }
 
 main().catch((error) => {
