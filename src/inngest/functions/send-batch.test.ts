@@ -303,7 +303,10 @@ describe("processBroadcastBatch", () => {
     mockResendSuccess(2);
 
     const posthogClient = {
-      captureBatch: vi.fn(async () => ({ ok: true as const, value: { ok: true as const } })),
+      captureBatch: vi.fn(async (_input: { events: Array<{ distinctId: string }> }) => ({
+        ok: true as const,
+        value: { ok: true as const },
+      })),
     };
 
     const db = createMockDb({

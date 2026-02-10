@@ -1,6 +1,6 @@
 import { T } from "@/lib/db-schema";
 import { ok } from "@/lib/result";
-import { createUnsubscribeHandler } from "./handler";
+import { createUnsubscribeWorkflow } from "./workflow";
 
 function buildDeps() {
   const db = {
@@ -40,12 +40,12 @@ function buildDeps() {
   return { db, subscriptionManager };
 }
 
-describe("unsubscribe handler", () => {
+describe("unsubscribe workflow", () => {
   it("loads unsubscribe page context", async () => {
     const deps = buildDeps();
-    const handler = createUnsubscribeHandler({ db: deps.db as never, subscriptionManager: deps.subscriptionManager as never });
+    const workflow = createUnsubscribeWorkflow({ db: deps.db as never, subscriptionManager: deps.subscriptionManager as never });
 
-    const result = await handler.getUnsubscribePage("s1");
+    const result = await workflow.getUnsubscribePage("s1");
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.email).toBe("u@example.com");
@@ -55,9 +55,9 @@ describe("unsubscribe handler", () => {
 
   it("processes unsubscribe", async () => {
     const deps = buildDeps();
-    const handler = createUnsubscribeHandler({ db: deps.db as never, subscriptionManager: deps.subscriptionManager as never });
+    const workflow = createUnsubscribeWorkflow({ db: deps.db as never, subscriptionManager: deps.subscriptionManager as never });
 
-    const result = await handler.processUnsubscribe("s1");
+    const result = await workflow.processUnsubscribe("s1");
     expect(result.ok).toBe(true);
     expect(deps.subscriptionManager.unsubscribe).toHaveBeenCalledWith("u@example.com");
   });

@@ -28,7 +28,7 @@ describe("webhooks route", () => {
   });
 
   it("maps signature failures to 401 in handler", async () => {
-    const { createWebhooksHandlers } = await import("@/routes/handlers/webhooks");
+    const { createWebhooksHandlers } = await import("@/endpoints/public/webhooks");
 
     const handlers = createWebhooksHandlers({
       processor: {

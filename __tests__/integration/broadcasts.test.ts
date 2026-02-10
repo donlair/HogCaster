@@ -66,7 +66,7 @@ describe("broadcast routes", () => {
 
 describe("broadcast handler send enqueue behavior", () => {
   it("returns 502 when enqueue fails", async () => {
-    const { createBroadcastHandlers } = await import("@/routes/handlers/broadcasts");
+    const { createBroadcastHandlers } = await import("@/endpoints/private/broadcasts");
 
     const handlers = createBroadcastHandlers({
       manager: {
@@ -88,7 +88,7 @@ describe("broadcast handler send enqueue behavior", () => {
   });
 
   it("returns 422 when preflight fails before send", async () => {
-    const { createBroadcastHandlers } = await import("@/routes/handlers/broadcasts");
+    const { createBroadcastHandlers } = await import("@/endpoints/private/broadcasts");
 
     const handlers = createBroadcastHandlers({
       manager: {

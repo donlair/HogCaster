@@ -27,8 +27,9 @@ hogcaster/
 ├── api/            Vercel serverless entry points
 ├── src/            Application source code
 │   ├── modules/    Core business logic (DI-wired)
+│   ├── endpoints/  HTTP endpoint adapters (public + private)
 │   ├── pages/      Server-rendered HTML pages
-│   ├── routes/     JSON API routes, middleware
+│   ├── routes/     Shared HTTP dispatcher + middleware + schemas
 │   ├── inngest/    Background job definitions
 │   └── lib/        Shared utilities, config, types
 ├── public/         Static assets (HTMX, CSS)

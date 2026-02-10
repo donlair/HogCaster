@@ -63,7 +63,7 @@ hogcaster/
 │   │   │   ├── renderer.ts            # Markdown→HTML + variable substitution
 │   │   │   └── __tests__/
 │   │   │
-│   │   └── unsubscribe-handler/
+│   │   └── unsubscribe-workflow/
 │   │       ├── index.ts
 │   │       ├── types.ts
 │   │       ├── handler.ts
@@ -175,7 +175,7 @@ hogcaster/
 │   │   ├── event-forwarder.md
 │   │   ├── email-renderer.md
 │   │   ├── inngest-functions.md
-│   │   └── unsubscribe-handler.md
+│   │   └── unsubscribe-workflow.md
 │   ├── integration/                    # Integration specs
 │   │   └── module-wiring.md
 │   ├── shared/                         # Shared type definitions
@@ -208,7 +208,7 @@ HogCaster has two entry points depending on the environment:
 | Environment | Entry Point | Runtime | Description |
 |-------------|-------------|---------|-------------|
 | Local dev | `src/index.ts` | Bun.serve | Standalone Bun HTTP server on `PORT` |
-| Production (Vercel) | `api/index.ts` | Vercel Bun runtime | Catch-all serverless function |
+| Production (Vercel) | `api/public.ts + api/private.ts` | Vercel Bun runtime | Catch-all serverless function |
 
 ### Local Development (`src/index.ts`)
 
@@ -253,10 +253,10 @@ The Inngest dev server runs at `http://localhost:8288` and automatically discove
 
 The `api/` directory at the project root exists solely to satisfy Vercel's file-based routing convention for serverless functions. All business logic lives in `src/`. The `api/*.ts` files are thin passthrough handlers and should never contain logic beyond importing and calling the shared router or serving Inngest functions.
 
-### Vercel Production (`api/index.ts`)
+### Vercel Production (`api/public.ts + api/private.ts`)
 
 ```typescript
-// api/index.ts — Vercel serverless handler
+// api/public.ts + api/private.ts — Vercel serverless handler
 import { router } from '../src/routes';
 
 export default async function handler(req: Request): Promise<Response> {
@@ -280,9 +280,9 @@ export default serve({ client: inngest, functions });
 ### Vercel Directory Mapping
 
 ```
-api/index.ts             → Vercel serverless function (catch-all via rewrites)
+api/public.ts + api/private.ts             → Vercel serverless function (catch-all via rewrites)
 src/routes/index.ts      → Route registration (shared between local + Vercel)
-src/routes/handlers/*.ts → Individual route handlers
+src/endpoints/*.ts → Individual route handlers
 src/routes/middleware/*.ts → Auth, error handling middleware
 ```
 
@@ -413,8 +413,8 @@ Note: `import type` from internal files is permitted but needs an `// eslint-dis
 |---------------|----------|
 | Module public types | `src/modules/[name]/types.ts` |
 | Module error types | `src/modules/[name]/errors.ts` |
-| API request/response | `src/routes/handlers/[route].ts` (co-located) |
-| Request validation schemas | `src/routes/handlers/[route].ts` (co-located) |
+| API request/response | `src/endpoints/[route].ts` (co-located) |
+| Request validation schemas | `src/endpoints/[route].ts` (co-located) |
 | Shared request schemas | `src/routes/schemas.ts` |
 | Result type + ModuleError base | `src/lib/result.ts` |
 | `RequestContext` | `src/lib/types.ts` — handler/middleware context with auth, params, modules, logger |
@@ -447,7 +447,7 @@ Note: `import type` from internal files is permitted but needs an `// eslint-dis
 broadcast-manager → posthog-client, resend-client, subscription-manager, email-renderer, inngest
 webhook-processor → subscription-manager, event-forwarder
 event-forwarder → posthog-client
-unsubscribe-handler → subscription-manager
+unsubscribe-workflow → subscription-manager
 subscription-manager → db
 ```
 
@@ -717,10 +717,10 @@ export function renderBroadcastsPage(broadcasts: Broadcast[]): string {
 }
 ```
 
-Route handlers in `src/routes/handlers/` call these render functions and wrap the result in a `Response`:
+Route handlers in `src/endpoints/` call these render functions and wrap the result in a `Response`:
 
 ```typescript
-// In a route handler (e.g., src/routes/handlers/broadcasts.ts)
+// In a route handler (e.g., src/endpoints/broadcasts.ts)
 const html = renderBroadcastsPage(broadcasts);
 return new Response(html, {
   headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -731,7 +731,7 @@ See `specs/api/conventions.md` for the `HX-Request` content negotiation pattern 
 
 ### When to Split Page and API Handlers
 
-By default, a single handler in `src/routes/handlers/` serves both JSON (`/api/*`) and HTML responses using content negotiation. Split into separate files when **any** of:
+By default, a single handler in `src/endpoints/` serves both JSON (`/api/*`) and HTML responses using content negotiation. Split into separate files when **any** of:
 
 - The handler file exceeds ~200 lines
 - JSON and HTML responses need different data shapes (e.g., HTML needs extra context for rendering)
@@ -872,7 +872,7 @@ This follows the distinction from `specs/shared/result-type.md`: expected errors
 `GET /api/health` returns a 200 whenever the server can handle requests (liveness), and includes non-blocking dependency checks for operational visibility:
 
 ```typescript
-// In src/routes/handlers/health.ts
+// In src/endpoints/health.ts
 return Response.json({
   status: 'healthy',
   version: '1.0.0',
@@ -965,7 +965,7 @@ Do not use npm/bun to install HTMX as a dependency — it is a standalone browse
   },
   "rewrites": [
     { "source": "/api/inngest", "destination": "/api/inngest.ts" },
-    { "source": "/(.*)", "destination": "/api/index.ts" }
+    { "source": "/(.*)", "destination": "/api/public.ts + api/private.ts" }
   ]
 }
 ```
@@ -984,7 +984,7 @@ The `/api/inngest` rewrite **must** appear before the `/(.*)`  catch-all. If som
     // IMPORTANT: /api/inngest MUST be listed before the catch-all.
     // Reordering breaks Inngest function discovery. See specs/repo-structure.md.
     { "source": "/api/inngest", "destination": "/api/inngest.ts" },
-    { "source": "/(.*)", "destination": "/api/index.ts" }
+    { "source": "/(.*)", "destination": "/api/public.ts + api/private.ts" }
   ]
 }
 ```

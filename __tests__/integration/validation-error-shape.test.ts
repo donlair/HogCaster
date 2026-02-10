@@ -1,5 +1,5 @@
-import { createAuthHandlers } from "@/routes/handlers/auth";
-import { createBroadcastHandlers } from "@/routes/handlers/broadcasts";
+import { createAuthHandlers } from "@/endpoints/public/auth";
+import { createBroadcastHandlers } from "@/endpoints/private/broadcasts";
 import { createAppHandler } from "@/routes";
 
 describe("validation and error shape", () => {

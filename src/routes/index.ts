@@ -1,14 +1,11 @@
-import { compose } from "@/lib/http";
 import { createAuthClient } from "@/lib/auth-client";
-import { createDbClient } from "@/lib/db";
-import { getModules } from "@/lib/modules";
 import { extractSessionToken } from "@/lib/cookies";
+import { compose } from "@/lib/http";
 import { handleInngestRequest } from "@/inngest";
-import { createAuthHandlers } from "@/routes/handlers/auth";
-import { handleHealth } from "@/routes/handlers/health";
-import { createPageHandlers } from "@/routes/handlers/pages";
-import { createCsrfMiddleware } from "@/routes/middleware/csrf";
+import { createPrivateEndpoints, type PrivateEndpoints } from "@/endpoints/private";
+import { createPublicEndpoints, type PublicEndpoints } from "@/endpoints/public";
 import { createCorsMiddleware } from "@/routes/middleware/cors";
+import { createCsrfMiddleware } from "@/routes/middleware/csrf";
 import { errorHandlerMiddleware } from "@/routes/middleware/error-handler";
 import {
   createRateLimitMiddleware,
@@ -24,11 +21,11 @@ interface AuthRouteHandlers {
 }
 
 interface ConnectionRouteHandlers {
-  status: (request: Request) => Promise<Response>;
+  status: (request?: Request) => Promise<Response>;
   upsertPosthog: (request: Request) => Promise<Response>;
-  deletePosthog: (request: Request) => Promise<Response>;
+  deletePosthog: (request?: Request) => Promise<Response>;
   upsertResend: (request: Request) => Promise<Response>;
-  deleteResend: (request: Request) => Promise<Response>;
+  deleteResend: (request?: Request) => Promise<Response>;
 }
 
 interface SubscriptionRouteHandlers {
@@ -37,7 +34,7 @@ interface SubscriptionRouteHandlers {
 }
 
 interface CohortRouteHandlers {
-  list: (request: Request) => Promise<Response>;
+  list: (request?: Request) => Promise<Response>;
   countDeliverable: (request: Request, cohortId: string) => Promise<Response>;
 }
 
@@ -74,122 +71,96 @@ interface PageRouteHandlers {
   subscriptions: (request: Request) => Response;
 }
 
-function createDefaultAuthHandlers(): AuthRouteHandlers {
-  const db = createDbClient();
-  const authClient = createAuthClient();
-  return createAuthHandlers({ db, authClient });
+function createDefaultPublicEndpoints(): PublicEndpoints {
+  return createPublicEndpoints();
 }
 
-function createDefaultConnectionHandlers(): ConnectionRouteHandlers {
-  return getModules().connectionHandlers;
+function createDefaultPrivateEndpoints(): PrivateEndpoints {
+  return createPrivateEndpoints();
 }
 
-function createDefaultSubscriptionHandlers(): SubscriptionRouteHandlers {
-  return getModules().subscriptionsHandlers;
-}
-
-function createDefaultCohortHandlers(): CohortRouteHandlers {
-  return getModules().cohortsHandlers;
-}
-
-function createDefaultBroadcastHandlers(): BroadcastRouteHandlers {
-  return getModules().broadcastHandlers;
-}
-
-function createDefaultWebhooksHandlers(): WebhooksRouteHandlers {
-  return getModules().webhooksHandlers;
-}
-
-function createDefaultUnsubscribeHandlers(): UnsubscribeRouteHandlers {
-  return getModules().unsubscribeHandlers;
-}
-
-function createDefaultPageHandlers(): PageRouteHandlers {
-  return createPageHandlers();
+function isPrivateApiPath(path: string): boolean {
+  return (
+    path === "/api/connections" ||
+    path.startsWith("/api/connections/") ||
+    path === "/api/subscriptions" ||
+    path.startsWith("/api/subscriptions/") ||
+    path === "/api/cohorts" ||
+    path.startsWith("/api/cohorts/") ||
+    path === "/api/broadcasts" ||
+    path.startsWith("/api/broadcasts/")
+  );
 }
 
 async function dispatch(
   request: Request,
-  getAuthHandlers: () => AuthRouteHandlers,
-  getConnectionHandlers: () => ConnectionRouteHandlers,
-  getSubscriptionHandlers: () => SubscriptionRouteHandlers,
-  getCohortHandlers: () => CohortRouteHandlers,
-  getBroadcastHandlers: () => BroadcastRouteHandlers,
-  getWebhooksHandlers: () => WebhooksRouteHandlers,
-  getUnsubscribeHandlers: () => UnsubscribeRouteHandlers,
-  getPageHandlers: () => PageRouteHandlers,
+  getPublicEndpoints: () => PublicEndpoints,
+  getPrivateEndpoints: () => PrivateEndpoints,
   authorize: (request: Request) => Promise<boolean>
 ): Promise<Response> {
   const url = new URL(request.url);
+  const publicEndpoints = getPublicEndpoints();
+  const privateEndpoints = getPrivateEndpoints();
 
   if (request.method === "GET" && url.pathname === "/api/health") {
-    return handleHealth();
+    return publicEndpoints.healthHandler();
   }
 
   if (request.method === "GET" && url.pathname === "/login") {
-    return getPageHandlers().login(request);
+    return publicEndpoints.pageHandlers.login(request);
   }
 
   if (request.method === "GET" && url.pathname === "/signup") {
-    return getPageHandlers().signup(request);
+    return publicEndpoints.pageHandlers.signup(request);
   }
 
   if (request.method === "GET" && url.pathname === "/setup") {
-    return getPageHandlers().setup(request);
+    return publicEndpoints.pageHandlers.setup(request);
   }
 
   if (request.method === "GET" && url.pathname === "/settings") {
-    return getPageHandlers().settings(request);
+    return publicEndpoints.pageHandlers.settings(request);
   }
 
   if (request.method === "GET" && url.pathname === "/broadcasts") {
-    return getPageHandlers().broadcasts(request);
+    return publicEndpoints.pageHandlers.broadcasts(request);
   }
 
   if (request.method === "GET" && url.pathname === "/broadcasts/new") {
-    return getPageHandlers().broadcastNew(request);
+    return publicEndpoints.pageHandlers.broadcastNew(request);
   }
 
   if (request.method === "GET" && /^\/broadcasts\/[^/]+$/.test(url.pathname)) {
     const id = url.pathname.split("/")[2] ?? "";
-    return getPageHandlers().broadcastDetail(request, id);
+    return publicEndpoints.pageHandlers.broadcastDetail(request, id);
   }
 
   if (request.method === "GET" && /^\/broadcasts\/[^/]+\/edit$/.test(url.pathname)) {
     const id = url.pathname.split("/")[2] ?? "";
-    return getPageHandlers().broadcastEdit(request, id);
+    return publicEndpoints.pageHandlers.broadcastEdit(request, id);
   }
 
   if (request.method === "GET" && url.pathname === "/subscriptions") {
-    return getPageHandlers().subscriptions(request);
+    return publicEndpoints.pageHandlers.subscriptions(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/auth/signup") {
-    return getAuthHandlers().signup(request);
+    return publicEndpoints.authHandlers.signup(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/auth/login") {
-    return getAuthHandlers().login(request);
+    return publicEndpoints.authHandlers.login(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/auth/logout") {
-    return getAuthHandlers().logout(request);
+    return publicEndpoints.authHandlers.logout(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/auth/reset-password") {
-    return getAuthHandlers().resetPassword(request);
+    return publicEndpoints.authHandlers.resetPassword(request);
   }
 
-  if (
-    url.pathname === "/api/connections" ||
-    url.pathname.startsWith("/api/connections/") ||
-    url.pathname === "/api/subscriptions" ||
-    url.pathname.startsWith("/api/subscriptions/") ||
-    url.pathname === "/api/cohorts" ||
-    url.pathname.startsWith("/api/cohorts/") ||
-    url.pathname === "/api/broadcasts" ||
-    url.pathname.startsWith("/api/broadcasts/")
-  ) {
+  if (isPrivateApiPath(url.pathname)) {
     const authorized = await authorize(request);
     if (!authorized) {
       return new Response("Unauthorized", { status: 401 });
@@ -197,27 +168,27 @@ async function dispatch(
   }
 
   if (request.method === "GET" && url.pathname === "/api/connections") {
-    return getConnectionHandlers().status(request);
+    return privateEndpoints.connectionHandlers.status(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/connections/posthog") {
-    return getConnectionHandlers().upsertPosthog(request);
+    return privateEndpoints.connectionHandlers.upsertPosthog(request);
   }
 
   if (request.method === "DELETE" && url.pathname === "/api/connections/posthog") {
-    return getConnectionHandlers().deletePosthog(request);
+    return privateEndpoints.connectionHandlers.deletePosthog(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/connections/resend") {
-    return getConnectionHandlers().upsertResend(request);
+    return privateEndpoints.connectionHandlers.upsertResend(request);
   }
 
   if (request.method === "DELETE" && url.pathname === "/api/connections/resend") {
-    return getConnectionHandlers().deleteResend(request);
+    return privateEndpoints.connectionHandlers.deleteResend(request);
   }
 
   if (request.method === "GET" && url.pathname === "/api/subscriptions") {
-    return getSubscriptionHandlers().list(request);
+    return privateEndpoints.subscriptionsHandlers.list(request);
   }
 
   if (request.method === "PATCH" && url.pathname.startsWith("/api/subscriptions/")) {
@@ -225,73 +196,73 @@ async function dispatch(
     if (!id) {
       return new Response("Not Found", { status: 404 });
     }
-    return getSubscriptionHandlers().update(request, id);
+    return privateEndpoints.subscriptionsHandlers.update(request, id);
   }
 
   if (request.method === "GET" && url.pathname === "/api/cohorts") {
-    return getCohortHandlers().list(request);
+    return privateEndpoints.cohortsHandlers.list(request);
   }
 
   if (request.method === "GET" && /^\/api\/cohorts\/[^/]+\/count$/.test(url.pathname)) {
     const [, , , cohortId] = url.pathname.split("/");
-    return getCohortHandlers().countDeliverable(request, cohortId);
+    return privateEndpoints.cohortsHandlers.countDeliverable(request, cohortId);
   }
 
   if (request.method === "GET" && url.pathname === "/api/broadcasts") {
-    return getBroadcastHandlers().list(request);
+    return privateEndpoints.broadcastHandlers.list(request);
   }
 
   if (request.method === "POST" && url.pathname === "/api/broadcasts") {
-    return getBroadcastHandlers().create(request);
+    return privateEndpoints.broadcastHandlers.create(request);
   }
 
   if (request.method === "GET" && /^\/api\/broadcasts\/[^/]+$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
-    return getBroadcastHandlers().get(request, id);
+    return privateEndpoints.broadcastHandlers.get(request, id);
   }
 
   if (request.method === "PATCH" && /^\/api\/broadcasts\/[^/]+$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
-    return getBroadcastHandlers().update(request, id);
+    return privateEndpoints.broadcastHandlers.update(request, id);
   }
 
   if (request.method === "DELETE" && /^\/api\/broadcasts\/[^/]+$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
-    return getBroadcastHandlers().remove(request, id);
+    return privateEndpoints.broadcastHandlers.remove(request, id);
   }
 
   if (request.method === "GET" && /^\/api\/broadcasts\/[^/]+\/preview$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
-    return getBroadcastHandlers().preview(request, id);
+    return privateEndpoints.broadcastHandlers.preview(request, id);
   }
 
   if (request.method === "GET" && /^\/api\/broadcasts\/[^/]+\/stats$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
-    return getBroadcastHandlers().stats(request, id);
+    return privateEndpoints.broadcastHandlers.stats(request, id);
   }
 
   if (request.method === "POST" && /^\/api\/broadcasts\/[^/]+\/preflight$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
-    return getBroadcastHandlers().preflight(request, id);
+    return privateEndpoints.broadcastHandlers.preflight(request, id);
   }
 
   if (request.method === "POST" && /^\/api\/broadcasts\/[^/]+\/send$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
-    return getBroadcastHandlers().send(request, id);
+    return privateEndpoints.broadcastHandlers.send(request, id);
   }
 
   if (request.method === "POST" && url.pathname === "/api/webhooks/resend") {
-    return getWebhooksHandlers().resend(request);
+    return publicEndpoints.webhooksHandlers.resend(request);
   }
 
   if (request.method === "GET" && /^\/unsubscribe\/[^/]+$/.test(url.pathname)) {
     const sendId = url.pathname.split("/")[2] ?? "";
-    return getUnsubscribeHandlers().getPage(request, sendId);
+    return publicEndpoints.unsubscribeHandlers.getPage(request, sendId);
   }
 
   if (request.method === "POST" && /^\/unsubscribe\/[^/]+$/.test(url.pathname)) {
     const sendId = url.pathname.split("/")[2] ?? "";
-    return getUnsubscribeHandlers().postPage(request, sendId);
+    return publicEndpoints.unsubscribeHandlers.postPage(request, sendId);
   }
 
   if (url.pathname === "/api/inngest") {
@@ -312,75 +283,45 @@ export function createAppHandler(
     webhooksHandlers?: WebhooksRouteHandlers;
     unsubscribeHandlers?: UnsubscribeRouteHandlers;
     pageHandlers?: PageRouteHandlers;
+    publicEndpoints?: PublicEndpoints;
+    privateEndpoints?: PrivateEndpoints;
     authorizeToken?: (token: string) => Promise<boolean>;
     rateLimitStore?: RateLimitStore;
     rateLimitRule?: (request: Request) => { name: string; limit: number; windowMs: number };
     csrfProtectedPath?: (path: string) => boolean;
   } = {}
 ): (request: Request) => Promise<Response> {
-  let cachedAuthHandlers: AuthRouteHandlers | undefined = options.authHandlers;
-  let cachedConnectionHandlers: ConnectionRouteHandlers | undefined = options.connectionHandlers;
-  let cachedSubscriptionHandlers: SubscriptionRouteHandlers | undefined = options.subscriptionHandlers;
-  let cachedCohortHandlers: CohortRouteHandlers | undefined = options.cohortHandlers;
-  let cachedBroadcastHandlers: BroadcastRouteHandlers | undefined = options.broadcastHandlers;
-  let cachedWebhooksHandlers: WebhooksRouteHandlers | undefined = options.webhooksHandlers;
-  let cachedUnsubscribeHandlers: UnsubscribeRouteHandlers | undefined = options.unsubscribeHandlers;
-  let cachedPageHandlers: PageRouteHandlers | undefined = options.pageHandlers;
+  let cachedPublicEndpoints: PublicEndpoints | undefined = options.publicEndpoints;
+  let cachedPrivateEndpoints: PrivateEndpoints | undefined = options.privateEndpoints;
 
-  const getAuthHandlers = (): AuthRouteHandlers => {
-    if (!cachedAuthHandlers) {
-      cachedAuthHandlers = createDefaultAuthHandlers();
+  const getPublicEndpoints = (): PublicEndpoints => {
+    if (!cachedPublicEndpoints) {
+      const defaults = createDefaultPublicEndpoints();
+      cachedPublicEndpoints = {
+        ...defaults,
+        authHandlers: options.authHandlers ?? defaults.authHandlers,
+        webhooksHandlers: options.webhooksHandlers ?? defaults.webhooksHandlers,
+        unsubscribeHandlers: options.unsubscribeHandlers ?? defaults.unsubscribeHandlers,
+        pageHandlers: options.pageHandlers ?? defaults.pageHandlers
+      };
     }
-    return cachedAuthHandlers;
+
+    return cachedPublicEndpoints;
   };
 
-  const getConnectionHandlers = (): ConnectionRouteHandlers => {
-    if (!cachedConnectionHandlers) {
-      cachedConnectionHandlers = createDefaultConnectionHandlers();
+  const getPrivateEndpoints = (): PrivateEndpoints => {
+    if (!cachedPrivateEndpoints) {
+      const defaults = createDefaultPrivateEndpoints();
+      cachedPrivateEndpoints = {
+        ...defaults,
+        connectionHandlers: options.connectionHandlers ?? defaults.connectionHandlers,
+        subscriptionsHandlers: options.subscriptionHandlers ?? defaults.subscriptionsHandlers,
+        cohortsHandlers: options.cohortHandlers ?? defaults.cohortsHandlers,
+        broadcastHandlers: options.broadcastHandlers ?? defaults.broadcastHandlers
+      };
     }
-    return cachedConnectionHandlers;
-  };
 
-  const getSubscriptionHandlers = (): SubscriptionRouteHandlers => {
-    if (!cachedSubscriptionHandlers) {
-      cachedSubscriptionHandlers = createDefaultSubscriptionHandlers();
-    }
-    return cachedSubscriptionHandlers;
-  };
-
-  const getCohortHandlers = (): CohortRouteHandlers => {
-    if (!cachedCohortHandlers) {
-      cachedCohortHandlers = createDefaultCohortHandlers();
-    }
-    return cachedCohortHandlers;
-  };
-
-  const getBroadcastHandlers = (): BroadcastRouteHandlers => {
-    if (!cachedBroadcastHandlers) {
-      cachedBroadcastHandlers = createDefaultBroadcastHandlers();
-    }
-    return cachedBroadcastHandlers;
-  };
-
-  const getWebhooksHandlers = (): WebhooksRouteHandlers => {
-    if (!cachedWebhooksHandlers) {
-      cachedWebhooksHandlers = createDefaultWebhooksHandlers();
-    }
-    return cachedWebhooksHandlers;
-  };
-
-  const getUnsubscribeHandlers = (): UnsubscribeRouteHandlers => {
-    if (!cachedUnsubscribeHandlers) {
-      cachedUnsubscribeHandlers = createDefaultUnsubscribeHandlers();
-    }
-    return cachedUnsubscribeHandlers;
-  };
-
-  const getPageHandlers = (): PageRouteHandlers => {
-    if (!cachedPageHandlers) {
-      cachedPageHandlers = createDefaultPageHandlers();
-    }
-    return cachedPageHandlers;
+    return cachedPrivateEndpoints;
   };
 
   const authorize = async (request: Request): Promise<boolean> => {
@@ -409,19 +350,7 @@ export function createAppHandler(
       }),
       createCsrfMiddleware({ isProtectedPath: options.csrfProtectedPath })
     ],
-    (request) =>
-      dispatch(
-        request,
-        getAuthHandlers,
-        getConnectionHandlers,
-        getSubscriptionHandlers,
-        getCohortHandlers,
-        getBroadcastHandlers,
-        getWebhooksHandlers,
-        getUnsubscribeHandlers,
-        getPageHandlers,
-        authorize
-      )
+    (request) => dispatch(request, getPublicEndpoints, getPrivateEndpoints, authorize)
   );
 }
 

@@ -35,7 +35,7 @@ function isBroadcastRow(value: unknown): value is BroadcastRow {
   return typeof (value as Record<string, unknown>).name === "string";
 }
 
-export function createUnsubscribeHandler(deps: {
+export function createUnsubscribeWorkflow(deps: {
   db: SupabaseClient;
   subscriptionManager: SubscriptionManager;
 }) {

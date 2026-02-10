@@ -10,7 +10,7 @@ interface CohortsHandlersDeps {
 
 export function createCohortsHandlers(deps: CohortsHandlersDeps) {
   return {
-    list: async (): Promise<Response> => {
+    list: async (_request?: Request): Promise<Response> => {
       const result = await deps.posthogClient.listCohorts();
       if (!result.ok) {
         return json({ error: result.error.message }, { status: 502 });

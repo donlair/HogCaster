@@ -2,29 +2,27 @@ import { createAuthClient } from "@/lib/auth-client";
 import { createDbClient, createWebhookDbClient } from "@/lib/db";
 import { T } from "@/lib/db-schema";
 import { inngest } from "@/inngest/client";
-import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
 import { createBroadcastManager } from "@/modules/broadcast-manager";
-import { createWebhookProcessor } from "@/modules/webhook-processor";
-import { createUnsubscribeHandler } from "@/modules/unsubscribe-handler";
-import { createSubscriptionManager } from "@/modules/subscription-manager";
 import { createCompliancePreflight } from "@/modules/compliance-preflight";
-import { createBroadcastHandlers } from "@/routes/handlers/broadcasts";
-import { createConnectionHandlers } from "@/routes/handlers/connections";
-import { createCohortsHandlers } from "@/routes/handlers/cohorts";
-import { createSubscriptionsHandlers } from "@/routes/handlers/subscriptions";
-import { createUnsubscribeHandlers } from "@/routes/handlers/unsubscribe";
-import { createWebhooksHandlers } from "@/routes/handlers/webhooks";
+import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
 import { createSecretProvider } from "@/modules/secrets";
+import { createSubscriptionManager } from "@/modules/subscription-manager";
+import { createUnsubscribeWorkflow } from "@/modules/unsubscribe-workflow";
+import { createWebhookProcessor } from "@/modules/webhook-processor";
 
 export interface AppModules {
   authClient: ReturnType<typeof createAuthClient>;
   db: ReturnType<typeof createDbClient>;
-  connectionHandlers: ReturnType<typeof createConnectionHandlers>;
-  subscriptionsHandlers: ReturnType<typeof createSubscriptionsHandlers>;
-  cohortsHandlers: ReturnType<typeof createCohortsHandlers>;
-  broadcastHandlers: ReturnType<typeof createBroadcastHandlers>;
-  webhooksHandlers: ReturnType<typeof createWebhooksHandlers>;
-  unsubscribeHandlers: ReturnType<typeof createUnsubscribeHandlers>;
+  webhookDb: ReturnType<typeof createWebhookDbClient> | ReturnType<typeof createDbClient>;
+  secretProvider: ReturnType<typeof createSecretProvider>;
+  subscriptionManager: ReturnType<typeof createSubscriptionManager>;
+  webhookSubscriptionManager: ReturnType<typeof createSubscriptionManager>;
+  posthogClient: PostHogClient;
+  webhookProcessor: ReturnType<typeof createWebhookProcessor>;
+  unsubscribeWorkflow: ReturnType<typeof createUnsubscribeWorkflow>;
+  broadcastManager: ReturnType<typeof createBroadcastManager>;
+  compliancePreflight: ReturnType<typeof createCompliancePreflight>;
+  enqueueSendEvent: (broadcastId: string) => Promise<void>;
 }
 
 let cachedModules: AppModules | undefined;
@@ -166,7 +164,7 @@ export function getModules(): AppModules {
     posthogClient,
     webhookSecret: process.env.RESEND_WEBHOOK_SECRET ?? ""
   });
-  const unsubscribeHandler = createUnsubscribeHandler({
+  const unsubscribeWorkflow = createUnsubscribeWorkflow({
     db: webhookDb,
     subscriptionManager: webhookSubscriptionManager
   });
@@ -184,24 +182,21 @@ export function getModules(): AppModules {
   cachedModules = {
     authClient,
     db,
-    connectionHandlers: createConnectionHandlers({ db, secretProvider }),
-    subscriptionsHandlers: createSubscriptionsHandlers({ manager: subscriptionManager }),
-    cohortsHandlers: createCohortsHandlers({
-      posthogClient,
-      subscriptionManager
-    }),
-    broadcastHandlers: createBroadcastHandlers({
-      manager: broadcastManager,
-      compliancePreflight,
-      enqueueSendEvent: async (broadcastId: string) => {
-        await inngest.send({
-          name: "broadcast/send",
-          data: { broadcastId }
-        });
-      }
-    }),
-    webhooksHandlers: createWebhooksHandlers({ processor: webhookProcessor }),
-    unsubscribeHandlers: createUnsubscribeHandlers({ handler: unsubscribeHandler })
+    webhookDb,
+    secretProvider,
+    subscriptionManager,
+    webhookSubscriptionManager,
+    posthogClient,
+    webhookProcessor,
+    unsubscribeWorkflow,
+    broadcastManager,
+    compliancePreflight,
+    enqueueSendEvent: async (broadcastId: string) => {
+      await inngest.send({
+        name: "broadcast/send",
+        data: { broadcastId }
+      });
+    }
   };
 
   return cachedModules;

@@ -14,7 +14,7 @@ interface ConnectionHandlersDeps {
 
 export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
   return {
-    status: async (): Promise<Response> => {
+    status: async (_request?: Request): Promise<Response> => {
       const [posthogResult, resendResult] = await Promise.all([
         deps.db
           .from(T.POSTHOG_CONNECTIONS)
@@ -110,7 +110,7 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
       });
     },
 
-    deletePosthog: async (): Promise<Response> => {
+    deletePosthog: async (_request?: Request): Promise<Response> => {
       const result = await deps.db.from(T.POSTHOG_CONNECTIONS).delete().eq("singleton", true);
       if (result.error) {
         return json({ error: "Failed to delete PostHog connection" }, { status: 500 });
@@ -164,7 +164,7 @@ export function createConnectionHandlers(deps: ConnectionHandlersDeps) {
       });
     },
 
-    deleteResend: async (): Promise<Response> => {
+    deleteResend: async (_request?: Request): Promise<Response> => {
       const result = await deps.db.from(T.RESEND_CONNECTIONS).delete().eq("singleton", true);
       if (result.error) {
         return json({ error: "Failed to delete Resend connection" }, { status: 500 });

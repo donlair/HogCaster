@@ -104,7 +104,7 @@ Start with the foundational decisions, then explore areas relevant to your work.
 | [event-forwarder](./modules/event-forwarder.md) | Webhook → PostHog event transform |
 | [email-renderer](./modules/email-renderer.md) | Markdown → HTML + template variable substitution |
 | [inngest-functions](./modules/inngest-functions.md) | Inngest function definitions (Bun adapter) |
-| [unsubscribe-handler](./modules/unsubscribe-handler.md) | Unsubscribe flow (RFC 8058) |
+| [unsubscribe-workflow](./modules/unsubscribe-workflow.md) | Unsubscribe flow workflow (RFC 8058) |
 
 ### Integration
 

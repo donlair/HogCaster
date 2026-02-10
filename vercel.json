@@ -3,7 +3,11 @@
   "framework": null,
   "regions": ["iad1"],
   "functions": {
-    "api/index.ts": {
+    "api/public.ts": {
+      "runtime": "@vercel/bun",
+      "maxDuration": 30
+    },
+    "api/private.ts": {
       "runtime": "@vercel/bun",
       "maxDuration": 30
     },
@@ -18,8 +22,88 @@
       "destination": "/api/inngest.ts"
     },
     {
+      "source": "/api/connections",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/connections/(.*)",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/subscriptions",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/subscriptions/(.*)",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/cohorts",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/cohorts/(.*)",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/broadcasts",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/broadcasts/(.*)",
+      "destination": "/api/private.ts"
+    },
+    {
+      "source": "/api/health",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/api/auth/(.*)",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/api/webhooks/resend",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/unsubscribe/(.*)",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/login",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/signup",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/setup",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/settings",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/broadcasts",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/broadcasts/(.*)",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/subscriptions",
+      "destination": "/api/public.ts"
+    },
+    {
+      "source": "/",
+      "destination": "/api/public.ts"
+    },
+    {
       "source": "/(.*)",
-      "destination": "/api/index.ts"
+      "destination": "/api/public.ts"
     }
   ],
   "headers": [
