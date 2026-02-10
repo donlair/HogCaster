@@ -10,7 +10,8 @@ function buildBroadcastHandlers() {
     preview: vi.fn(async (_req: Request, id: string) => new Response(JSON.stringify({ data: { id, html: "<p>preview</p>" } }), { status: 200 })),
     stats: vi.fn(async (_req: Request, id: string) => new Response(JSON.stringify({ data: { id, sent: 1 } }), { status: 200 })),
     preflight: vi.fn(async (_req: Request, id: string) => new Response(JSON.stringify({ data: { id, passed: true, checks: [] } }), { status: 200 })),
-    send: vi.fn(async (_req: Request, id: string) => new Response(JSON.stringify({ data: { id, status: "sending" } }), { status: 202 }))
+    send: vi.fn(async (_req: Request, id: string) => new Response(JSON.stringify({ data: { id, status: "sending" } }), { status: 202 })),
+    resetToDraft: vi.fn(async (_req: Request, id: string) => new Response(JSON.stringify({ data: { id, status: "draft" } }), { status: 200 }))
   };
 }
 
@@ -73,6 +74,10 @@ describe("broadcast handler send enqueue behavior", () => {
         markSending: vi.fn(async () => ({
           ok: true as const,
           value: { id: "b-1", status: "sending" }
+        })),
+        revertToDraft: vi.fn(async () => ({
+          ok: true as const,
+          value: { id: "b-1", status: "draft" }
         }))
       } as never,
       compliancePreflight: {

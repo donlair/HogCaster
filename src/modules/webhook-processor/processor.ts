@@ -25,8 +25,8 @@ interface ParsedWebhookEvent {
     to: string[];
     subject?: string;
     tags?: Record<string, string> | Array<{ name: string; value: string }>;
-    bounce?: { type?: string; message?: string };
-    click?: { link?: string };
+    bounce?: { type?: string; subType?: string; message?: string; diagnosticCode?: string };
+    click?: { link?: string; ipAddress?: string; userAgent?: string; timestamp?: string };
     [key: string]: unknown;
   };
 }
@@ -86,8 +86,8 @@ function parsePayload(rawBody: string, headers: Record<string, string>): Result<
       to?: string[];
       subject?: string;
       tags?: Record<string, string> | Array<{ name: string; value: string }>;
-      bounce?: { type?: string; message?: string };
-      click?: { link?: string };
+      bounce?: { type?: string; subType?: string; message?: string; diagnosticCode?: string };
+      click?: { link?: string; ipAddress?: string; userAgent?: string; timestamp?: string };
       [key: string]: unknown;
     };
   };
@@ -240,7 +240,9 @@ export function createWebhookProcessor(deps: {
           emailId: parsed.value.data.emailId,
           to: parsed.value.data.to,
           subject: parsed.value.data.subject,
-          tags: parsed.value.data.tags
+          tags: parsed.value.data.tags,
+          click: parsed.value.data.click,
+          bounce: parsed.value.data.bounce
         }
       },
       {

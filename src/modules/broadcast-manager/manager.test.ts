@@ -67,4 +67,39 @@ describe("broadcast manager", () => {
     const result = await manager.estimateRecipientCount("c1");
     expect(result.ok).toBe(false);
   });
+
+  it("reverts a sending broadcast to draft", async () => {
+    const mockDb = {
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            single: vi.fn(async () => ({ data: { id: "1", status: "sending", name: "n", subject: "s", body_markdown: "b", cohort_id: "c", total_recipients: 0, batches_completed: 0, total_batches: 0, stats_sent: 0, stats_delivered: 0, stats_opened: 0, stats_clicked: 0, stats_bounced: 0, stats_complained: 0, stats_failed: 0, stats_skipped: 0, created_at: "", updated_at: "" }, error: null }))
+          }))
+        })),
+        update: vi.fn(() => ({ eq: vi.fn(() => ({ select: vi.fn(() => ({ single: vi.fn(async () => ({ data: { id: "1", status: "draft", name: "n", subject: "s", body_markdown: "b", cohort_id: "c", total_recipients: 0, batches_completed: 0, total_batches: 0, stats_sent: 0, stats_delivered: 0, stats_opened: 0, stats_clicked: 0, stats_bounced: 0, stats_complained: 0, stats_failed: 0, stats_skipped: 0, created_at: "", updated_at: "" }, error: null })) })) })) }))
+      }))
+    };
+
+    const manager = createBroadcastManager({
+      db: mockDb as never,
+      posthogClient: { getAllCohortMembers: async function* () {} } as never,
+      subscriptionManager: { filterSubscribed: async () => ok([]) } as never
+    });
+
+    const result = await manager.revertToDraft("1");
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.status).toBe("draft");
+  });
+
+  it("rejects revert for non-sending broadcast", async () => {
+    const manager = createBroadcastManager({
+      db: createMockDb({ id: "1", status: "draft" }) as never,
+      posthogClient: { getAllCohortMembers: async function* () {} } as never,
+      subscriptionManager: { filterSubscribed: async () => ok([]) } as never
+    });
+
+    const result = await manager.revertToDraft("1");
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("INVALID_STATE");
+  });
 });

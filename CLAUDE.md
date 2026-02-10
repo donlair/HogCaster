@@ -47,6 +47,24 @@ bun run test:e2e             # Playwright E2E
 
 **Path alias:** `@/*` maps to `src/*`.
 
+## Live Test Send
+
+To send a real test email through the full pipeline locally:
+
+1. Start both servers in separate terminals: `bun run dev` and `bun run dev:inngest`
+2. Verify Inngest synced functions at http://localhost:8288 (should show 4 functions)
+3. Sign up / log in via `POST /api/auth/signup` or `POST /api/auth/login` to get a session cookie
+4. POST requests to private APIs require the `X-CSRF-Token` header (value from the `csrf_token` cookie, before the `.` separator)
+5. Create a broadcast: `POST /api/broadcasts` with `{ name, subject, bodyMarkdown, cohortId }`
+6. Send it: `POST /api/broadcasts/:id/send`
+7. Check status: `GET /api/broadcasts/:id` — should transition from `sending` to `sent`
+
+If a broadcast gets stuck in "sending", reset it: `POST /api/broadcasts/:id/reset`
+
+**Test user:** `test@hogcaster.dev` / `LocalTest!2026` (local Supabase only)
+
+**Target cohort for testing:** "Internal Users" (cohort 102814) — sends to don.lair@gmail.com and davelair@gmail.com only.
+
 ## Code Style
 
 - Biome: double quotes, trailing commas (es5), semicolons always, space indentation

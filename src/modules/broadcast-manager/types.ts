@@ -52,4 +52,5 @@ export interface BroadcastManager {
   estimateRecipientCount(cohortId: string): Promise<Result<number, ModuleError>>;
   getProgress(id: string): Promise<Result<{ processed: number; total: number; percent: number }, ModuleError>>;
   markSending(id: string): Promise<Result<BroadcastRecord, ModuleError>>;
+  revertToDraft(id: string): Promise<Result<BroadcastRecord, ModuleError>>;
 }

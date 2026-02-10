@@ -206,14 +206,29 @@ export function createBroadcastHandlers(deps: BroadcastHandlersDeps) {
         try {
           await deps.enqueueSendEvent(result.value.id);
         } catch (error) {
+          let rolledBack = false;
+          const rollback = await deps.manager.revertToDraft(result.value.id);
+          if (rollback.ok) {
+            rolledBack = true;
+          }
           return json(
-            { error: "Failed to enqueue broadcast send", details: String(error) },
+            { error: "Failed to enqueue broadcast send", details: String(error), rolledBack },
             { status: 502 }
           );
         }
       }
 
       return json({ data: { id: result.value.id, status: result.value.status } }, { status: 202 });
+    },
+
+    resetToDraft: async (_request: Request, id: string): Promise<Response> => {
+      const result = await deps.manager.revertToDraft(id);
+      if (!result.ok) {
+        const status = result.error.code === "INVALID_STATE" ? 409 : result.error.code === "NOT_FOUND" ? 404 : 500;
+        return json({ error: result.error.message }, { status });
+      }
+
+      return json({ data: { id: result.value.id, status: result.value.status } });
     }
   };
 }

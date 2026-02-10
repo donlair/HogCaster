@@ -102,6 +102,58 @@ The Inngest dev server syncs functions from:
 
 `http://localhost:3000/api/inngest`
 
+### Sending a Test Email
+
+To send a real test email through the full broadcast pipeline locally:
+
+1. Start the app and Inngest dev server in separate terminals:
+   ```sh
+   bun run dev
+   bun run dev:inngest
+   ```
+2. Verify Inngest synced functions by visiting http://localhost:8288 (should show 4 functions: `send-broadcast`, `send-batch`, `send-batch (failure)`, `purge-expired-data`)
+3. Sign up a test user (first time only):
+   ```sh
+   curl -X POST http://localhost:3000/api/auth/signup \
+     -H "Content-Type: application/json" \
+     -d '{"email":"test@hogcaster.dev","password":"LocalTest!2026"}'
+   ```
+4. Log in and save session cookies:
+   ```sh
+   curl -X POST http://localhost:3000/api/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"email":"test@hogcaster.dev","password":"LocalTest!2026"}' \
+     -c cookies.txt
+   ```
+5. Extract the CSRF token from `cookies.txt` — the `csrf_token` cookie value before the `.` separator (e.g., `288ff14c-bc92-41e6-af0f-b1d4aa3a48b9`)
+6. Create a broadcast:
+   ```sh
+   curl -X POST http://localhost:3000/api/broadcasts \
+     -b cookies.txt \
+     -H "X-CSRF-Token: <csrf-token>" \
+     -H "Content-Type: application/json" \
+     -d '{"name":"Test","subject":"Test Email","bodyMarkdown":"# Hello\nTest email.","cohortId":"102814"}'
+   ```
+7. Send it (use the broadcast `id` from the response):
+   ```sh
+   curl -X POST http://localhost:3000/api/broadcasts/<id>/send \
+     -b cookies.txt \
+     -H "X-CSRF-Token: <csrf-token>"
+   ```
+8. Check status — should transition from `sending` to `sent`:
+   ```sh
+   curl http://localhost:3000/api/broadcasts/<id> -b cookies.txt
+   ```
+
+**Stuck broadcast recovery:** If a broadcast gets stuck in "sending" (e.g., Inngest was down), reset it back to draft:
+```sh
+curl -X POST http://localhost:3000/api/broadcasts/<id>/reset \
+  -b cookies.txt \
+  -H "X-CSRF-Token: <csrf-token>"
+```
+
+**Test cohort:** "Internal Users" (cohort `102814`) targets don.lair@gmail.com and davelair@gmail.com only — safe for testing.
+
 ### Current Implementation Coverage
 
 - Auth (`/api/auth/*`) with first-admin bootstrap flow

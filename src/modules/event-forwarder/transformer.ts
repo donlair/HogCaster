@@ -8,6 +8,8 @@ export interface ResendWebhookEvent {
     to: string[];
     subject?: string;
     tags?: Record<string, string> | Array<{ name: string; value: string }>;
+    click?: { link?: string; ipAddress?: string; userAgent?: string; timestamp?: string };
+    bounce?: { type?: string; subType?: string; message?: string; diagnosticCode?: string };
     [key: string]: unknown;
   };
 }
@@ -108,6 +110,22 @@ export function transformWebhookEvent(
     broadcast_id: broadcastSend?.broadcast_id ?? tags.broadcast_id,
     $lib: "hogcaster"
   };
+
+  if (webhookEvent.data.click) {
+    const { click } = webhookEvent.data;
+    if (click.link) properties.click_url = click.link;
+    if (click.ipAddress) properties.click_ip = click.ipAddress;
+    if (click.userAgent) properties.click_user_agent = click.userAgent;
+    if (click.timestamp) properties.click_timestamp = click.timestamp;
+  }
+
+  if (webhookEvent.data.bounce) {
+    const { bounce } = webhookEvent.data;
+    if (bounce.type) properties.bounce_type = bounce.type;
+    if (bounce.subType) properties.bounce_sub_type = bounce.subType;
+    if (bounce.message) properties.bounce_message = bounce.message;
+    if (bounce.diagnosticCode) properties.bounce_diagnostic_code = bounce.diagnosticCode;
+  }
 
   if (lastField) {
     properties.$set = { [lastField]: webhookEvent.createdAt };

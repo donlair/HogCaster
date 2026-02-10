@@ -74,7 +74,7 @@ export function createCsrfMiddleware(options?: {
 }): Middleware {
   const isProtectedPath =
     options?.isProtectedPath ??
-    ((path: string) => path.startsWith("/api/") && !path.startsWith("/api/auth/") && !path.startsWith("/api/webhooks/"));
+    ((path: string) => path.startsWith("/api/") && !path.startsWith("/api/auth/") && !path.startsWith("/api/webhooks/") && !path.startsWith("/api/inngest"));
   const csrfSecret = options?.csrfSecret ?? (process.env.CSRF_SECRET || "insecure-dev-csrf-secret");
   const isProduction = (options?.nodeEnv ?? process.env.NODE_ENV) === "production";
 

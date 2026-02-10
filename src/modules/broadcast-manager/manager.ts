@@ -189,6 +189,30 @@ export function createBroadcastManager(deps: {
       }
 
       return ok(result.data as BroadcastRecord);
+    },
+
+    async revertToDraft(id: string): Promise<Result<BroadcastRecord, ModuleError>> {
+      const existing = await getById(id);
+      if (!existing.ok) {
+        return existing;
+      }
+
+      if (existing.value.status !== "sending") {
+        return err(toError("INVALID_STATE", "Only sending broadcasts can be reverted to draft", { id, status: existing.value.status }));
+      }
+
+      const result = await deps.db
+        .from(T.BROADCASTS)
+        .update({ status: "draft" as BroadcastStatus })
+        .eq("id", id)
+        .select("id,name,subject,body_markdown,cohort_id,status,total_recipients,batches_completed,total_batches,stats_sent,stats_delivered,stats_opened,stats_clicked,stats_bounced,stats_complained,stats_failed,stats_skipped,created_at,updated_at")
+        .single();
+
+      if (result.error || !result.data) {
+        return err(toError("DATABASE_ERROR", "Failed to revert broadcast to draft", { error: result.error?.message }));
+      }
+
+      return ok(result.data as BroadcastRecord);
     }
   };
 }

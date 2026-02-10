@@ -48,6 +48,7 @@ interface BroadcastRouteHandlers {
   stats: (request: Request, id: string) => Promise<Response>;
   preflight: (request: Request, id: string) => Promise<Response>;
   send: (request: Request, id: string) => Promise<Response>;
+  resetToDraft: (request: Request, id: string) => Promise<Response>;
 }
 
 interface WebhooksRouteHandlers {
@@ -249,6 +250,11 @@ async function dispatch(
   if (request.method === "POST" && /^\/api\/broadcasts\/[^/]+\/send$/.test(url.pathname)) {
     const id = url.pathname.split("/")[3] ?? "";
     return privateEndpoints.broadcastHandlers.send(request, id);
+  }
+
+  if (request.method === "POST" && /^\/api\/broadcasts\/[^/]+\/reset$/.test(url.pathname)) {
+    const id = url.pathname.split("/")[3] ?? "";
+    return privateEndpoints.broadcastHandlers.resetToDraft(request, id);
   }
 
   if (request.method === "POST" && url.pathname === "/api/webhooks/resend") {

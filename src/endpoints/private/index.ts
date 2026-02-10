@@ -156,6 +156,14 @@ export function createPrivateEndpoints(modules?: AppModules) {
           enqueueSendEvent: ensureModules().enqueueSendEvent
         });
         return broadcastHandlers.send(request, id);
+      },
+      resetToDraft: (request: Request, id: string) => {
+        broadcastHandlers ??= createBroadcastHandlers({
+          manager: ensureModules().broadcastManager,
+          compliancePreflight: ensureModules().compliancePreflight,
+          enqueueSendEvent: ensureModules().enqueueSendEvent
+        });
+        return broadcastHandlers.resetToDraft(request, id);
       }
     }
   };
