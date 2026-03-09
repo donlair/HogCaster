@@ -1,4 +1,4 @@
-import { createAppHandler } from "@/routes";
+import { createAppHandler } from "../../src/routes";
 
 describe("subscription and cohort routes", () => {
   it("routes subscriptions list and patch", async () => {

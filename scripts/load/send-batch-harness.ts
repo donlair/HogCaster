@@ -1,4 +1,5 @@
 import { F, T } from "../../src/lib/db-schema";
+import { getEnv } from "../../src/lib/config";
 import { processBroadcastBatch } from "../../src/inngest/functions/send-batch";
 
 type SendStatus =
@@ -30,19 +31,13 @@ interface HarnessConfig {
   failureRate: number;
 }
 
-function envNumber(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (!raw) return fallback;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
 function loadConfig(): HarnessConfig {
+  const env = getEnv();
   return {
-    totalSends: Math.max(1, Math.floor(envNumber("LOAD_TOTAL_SENDS", 50_000))),
-    workers: Math.max(1, Math.floor(envNumber("LOAD_WORKERS", 10))),
-    claimLimit: Math.max(1, Math.min(100, Math.floor(envNumber("LOAD_CLAIM_LIMIT", 100)))),
-    failureRate: Math.max(0, Math.min(1, envNumber("LOAD_FAILURE_RATE", 0)))
+    totalSends: Math.max(1, Math.floor(env.LOAD_TOTAL_SENDS)),
+    workers: Math.max(1, Math.floor(env.LOAD_WORKERS)),
+    claimLimit: Math.max(1, Math.min(100, Math.floor(env.LOAD_CLAIM_LIMIT))),
+    failureRate: Math.max(0, Math.min(1, env.LOAD_FAILURE_RATE))
   };
 }
 

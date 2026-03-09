@@ -1,10 +1,10 @@
 import { Webhook } from "svix";
-import { T } from "@/lib/db-schema";
-import { err, ok, type ModuleError, type Result } from "@/lib/result";
+import { T } from "../../lib/db-schema";
+import { err, ok, type ModuleError, type Result } from "../../lib/result";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { transformWebhookEvent } from "@/modules/event-forwarder";
-import type { PostHogClient } from "@/modules/posthog-client";
-import type { SubscriptionManager } from "@/modules/subscription-manager";
+import { transformWebhookEvent } from "../event-forwarder";
+import type { PostHogClient } from "../posthog-client";
+import type { SubscriptionManager } from "../subscription-manager";
 
 type WebhookType =
   | "email.sent"

@@ -1,5 +1,5 @@
-import type { Middleware } from "@/lib/http";
-import { extractSessionToken } from "@/lib/cookies";
+import type { Middleware } from "../../lib/http";
+import { extractSessionToken } from "../../lib/cookies";
 
 export type TokenValidator = (token: string) => Promise<boolean>;
 

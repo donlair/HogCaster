@@ -2,23 +2,27 @@
 
 ## Overview
 
-HogCaster is deployed as a standalone Bun server with Supabase for the database and Inngest Cloud for background jobs. This spec covers project configuration, environment variables, setup procedures, and CI/CD.
+HogCaster is deployed on a Node 22 baseline with `pnpm`, Varlock-managed environment loading, Supabase for the database, and Inngest Cloud for background jobs. This spec covers project configuration, environment variables, setup procedures, and CI/CD.
 
 **Single-tenant:** One instance per deployment. No multi-org configuration needed.
 
 ## Runtime Configuration
 
-### Bun Server
+### Node Server
 
-HogCaster runs as a standalone Bun HTTP server using `Bun.serve`:
+HogCaster runs locally as a standalone Node HTTP server that delegates requests to the shared fetch-style app handler:
 
 ```typescript
 // src/index.ts
-Bun.serve({
-  port: process.env.PORT || 3000,
-  fetch(req) {
-    return router.handle(req);
-  },
+import { appHandler } from "../routes";
+import { getEnv } from "../lib/config";
+import { startNodeServer } from "../lib/node-server";
+
+const { PORT } = getEnv();
+
+await startNodeServer({
+  port: PORT,
+  handler: appHandler
 });
 ```
 
@@ -26,16 +30,16 @@ Bun.serve({
 
 | Option | Description | Best For |
 |--------|-------------|----------|
-| VPS / Docker | Run `bun run src/index.ts` directly | Self-hosted, full control |
-| Vercel | Use Vercel's Bun runtime | Managed hosting, auto-scaling |
+| VPS / Docker | Run `pnpm run dev` or `node --import tsx src/index.ts` | Self-hosted, full control |
+| Vercel | Use Vercel's Node.js runtime | Managed hosting, auto-scaling |
 | Railway / Fly.io | Container-based deployment | Simple managed hosting |
 
 ### Local vs Production Entry Points
 
 | Environment | Command | Entry Point | Runtime |
 |-------------|---------|-------------|---------|
-| Local dev | `bun run src/index.ts` | `src/index.ts` | Bun.serve (standalone HTTP) |
-| Production | Vercel deploys automatically | `api/index.ts` | Vercel Bun serverless runtime |
+| Local dev | `pnpm run dev` | `src/index.ts` | Node 22 HTTP server |
+| Production | Vercel deploys automatically | `api/public.ts`, `api/private.ts`, `api/inngest.ts` | Vercel Node.js runtime |
 
 Both entry points share the same router from `src/routes/index.ts`. Only the HTTP server wrapper differs.
 
@@ -45,39 +49,26 @@ Both entry points share the same router from `src/routes/index.ts`. Only the HTT
 
 ```json
 {
-  "buildCommand": "bun install",
-  "installCommand": "bun install",
+  "installCommand": "pnpm install --frozen-lockfile",
   "framework": null,
   "regions": ["iad1"],
   "functions": {
-    "api/index.ts": {
-      "runtime": "@vercel/bun",
+    "api/inngest.ts": {
       "maxDuration": 30
     }
   },
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/api/index.ts"
-    }
-  ],
-  "headers": [
-    {
-      "source": "/api/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-XSS-Protection", "value": "1; mode=block" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-      ]
+      "destination": "/api/public.ts"
     }
   ]
 }
 ```
 
 **Key configuration notes:**
-- `runtime: "@vercel/bun"` — uses Vercel's Bun runtime instead of Node.js
-- `rewrites` — all routes are caught by the single `api/index.ts` serverless function
+- Vercel uses the default Node.js runtime for TypeScript functions
+- `rewrites` send traffic to the public/private function entrypoints instead of a Bun monolith
 - `maxDuration: 30` — 30s timeout for serverless functions (webhook processing, API routes)
 - Inngest functions run on Inngest Cloud (not Vercel), so they have their own 300s timeout
 
@@ -98,8 +89,6 @@ Both entry points share the same router from `src/routes/index.ts`. Only the HTT
 2. Copy **Project URL** → `SUPABASE_URL`
 3. Copy **anon public** key → `SUPABASE_ANON_KEY`
 4. Copy **service_role secret** key → `SUPABASE_SERVICE_ROLE_KEY`
-5. Go to Settings → Database → Connection string → Copy URI → `DATABASE_URL`
-
 ### Inngest
 
 1. Go to [inngest.com](https://inngest.com) → Your App → Settings
@@ -119,7 +108,6 @@ Both entry points share the same router from `src/routes/index.ts`. Only the HTT
 
 | Variable | Description | Example |
 |----------|------------|---------|
-| `DATABASE_URL` | Supabase Postgres connection string | `postgres://user:pass@host:5432/db` |
 | `SUPABASE_URL` | Supabase project URL | `https://abc123.supabase.co` |
 | `SUPABASE_ANON_KEY` | Supabase anonymous (public) key | `eyJ...` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-side only) | `eyJ...` |
@@ -139,39 +127,21 @@ Both entry points share the same router from `src/routes/index.ts`. Only the HTT
 | `RATE_LIMIT_API` | API requests per minute | `100` |
 | `RATE_LIMIT_SENDS` | Broadcast sends per hour | `5` |
 
-### .env.example
+### `.env.schema`
 
 ```
-# Database
-DATABASE_URL=postgres://postgres:password@localhost:5432/hogcaster
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-
-# Inngest
-INNGEST_EVENT_KEY=
-INNGEST_SIGNING_KEY=
-
-# Resend (stored in Supabase Vault, not env vars)
-# RESEND_API_KEY is stored encrypted in the database via Supabase Vault.
-# It is entered through the /setup UI and saved to the resend_connections table.
-#
-# RESEND_WEBHOOK_SECRET is intentionally an env var (not Vault).
-# It's needed synchronously on every webhook for HMAC signature verification.
-# Find it in: Resend Dashboard → Webhooks → your endpoint → Signing Secret
-RESEND_WEBHOOK_SECRET=
-
-# App
+# @currentEnv=$NODE_ENV
+# @defaultRequired=false
+# @defaultSensitive=false
+# ---
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
 APP_URL=http://localhost:3000
-PORT=3000
-LOG_LEVEL=debug
-
-# Webhook role (required — least-privilege role for webhook/unsubscribe endpoints)
-# Generate with: SUPABASE_JWT_SECRET=<secret> bun run scripts/generate-webhook-jwt.ts
-SUPABASE_WEBHOOK_KEY=
+RESEND_WEBHOOK_SECRET=
 ```
 
-**Note:** PostHog API key and Resend API key are stored encrypted in the database via Supabase Vault. They are entered through the `/setup` UI flow, not environment variables. See [Encryption Spec](../data/encryption.md).
+`/.env.schema` is the authoritative env contract. Use `varlock load` to validate it and `varlock run -- <command>` when you need resolved values injected into a subprocess.
 
 ## Supabase Setup
 
@@ -216,7 +186,7 @@ The `hogcaster_webhook` Postgres role is created automatically by the consolidat
 To use it:
 
 1. Run `supabase db push` to apply the migration (creates the role and grants)
-2. Generate a JWT: `SUPABASE_JWT_SECRET=<your-jwt-secret> bun run scripts/generate-webhook-jwt.ts`
+2. Generate a JWT: `SUPABASE_JWT_SECRET=<your-jwt-secret> pnpm exec tsx scripts/generate-webhook-jwt.ts`
 3. Set the generated token as `SUPABASE_WEBHOOK_KEY` in your environment
 
 ### Database Migrations
@@ -254,14 +224,21 @@ Apply RLS policies after all tables are created. See [Data Schema](../data/schem
 
 ```typescript
 // src/inngest/index.ts
-import { serve } from 'inngest/bun'; // Bun adapter
-import { inngest } from '@/inngest/client';
-import { sendBroadcast, sendBatch } from '@/inngest/functions';
+import { serve } from 'inngest/next';
+import { inngest } from '../inngest/client';
+import { sendBroadcast, sendBatch } from '../inngest/functions';
 
-export const inngestHandler = serve({
+const inngestHandler = serve({
   client: inngest,
   functions: [sendBroadcast, sendBatch],
 });
+
+export async function handleInngestRequest(request: Request): Promise<Response> {
+  if (request.method === "GET") return inngestHandler.GET(request);
+  if (request.method === "POST") return inngestHandler.POST(request);
+  if (request.method === "PUT") return inngestHandler.PUT(request);
+  return new Response("Method Not Allowed", { status: 405 });
+}
 ```
 
 ### Local Development
@@ -396,7 +373,7 @@ git clone <repo-url>
 cd hogcaster
 
 # 2. Install dependencies
-bun install
+pnpm install
 
 # 3. Start local Supabase
 supabase start
@@ -404,21 +381,21 @@ supabase start
 # 4. Apply migrations
 supabase db reset
 
-# 5. Copy environment template
-cp .env.example .env.local
-# Edit .env.local with local Supabase credentials
+# 5. Create local env overrides from the schema
+cp .env.schema .env.local
+# Edit .env.local with local Supabase credentials or 1Password refs
 
 # 6. Start Inngest dev server (in separate terminal)
 npx inngest-cli@latest dev
 
 # 7. Start app
-bun run dev
+pnpm run dev
 ```
 
 ### Seed Data
 
 ```bash
-bun run scripts/seed-db.ts
+node --import tsx scripts/seed-db.ts
 ```
 
 Seeds a test admin user and sample broadcasts for development.
@@ -440,11 +417,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install
-      - run: bun run lint
-      - run: bun run typecheck
-      - run: bun run test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run typecheck
+      - run: pnpm run test
 
   deploy:
     needs: test
@@ -462,9 +442,9 @@ jobs:
 
 ### Pre-Deploy Checklist
 
-- [ ] All tests pass (`bun run test`)
-- [ ] TypeScript compiles without errors (`bun run typecheck`)
-- [ ] Lint passes (`bun run lint`)
+- [ ] All tests pass (`pnpm run test`)
+- [ ] TypeScript compiles without errors (`pnpm run typecheck`)
+- [ ] Lint passes (`pnpm run lint`)
 - [ ] Database migrations are pushed to Supabase (`supabase db push`)
 - [ ] Environment variables are set in deployment platform
 - [ ] Vault RPC functions are created (see [Encryption Spec](../data/encryption.md))
@@ -531,7 +511,7 @@ Step-by-step guide for deploying HogCaster for the first time:
 
 ```bash
 # Install Vercel CLI
-bun add -g vercel
+pnpm add -g vercel
 
 # Link repository to Vercel
 vercel link
@@ -650,12 +630,12 @@ List-Unsubscribe: <https://hogcaster.app/unsubscribe/{send_id}>
 
 | Issue | Symptom | Resolution |
 |-------|---------|------------|
-| Missing env vars | App crashes on startup | Run `scripts/validate-env.sh`; set missing vars in Vercel dashboard |
-| Database connection refused | `ECONNREFUSED` on health check | Verify `DATABASE_URL` is correct; check Supabase project is running |
+| Missing env vars | App crashes on startup | Run `varlock load`; set missing vars in Vercel dashboard |
+| Database connection refused | `ECONNREFUSED` on health check | Verify `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; check Supabase project is running |
 | Inngest functions not registered | Functions don't execute | Verify Inngest serve endpoint is reachable at `POST /api/inngest`; check Inngest dashboard |
 | Webhook signature failures | All webhooks return 401 | Verify `RESEND_WEBHOOK_SECRET` matches the secret in Resend dashboard |
 | Vault decryption fails | "Secret not found" errors | Verify pgsodium extension is enabled; re-save connections via /settings |
-| Bun runtime errors on Vercel | Build succeeds but runtime fails | Check Vercel function logs; ensure `@vercel/bun` runtime is specified in vercel.json |
+| Node runtime errors on Vercel | Build succeeds but runtime fails | Check Vercel function logs; verify the Node function entrypoints and env schema |
 | CORS errors in browser | Preflight requests fail | Verify `APP_URL` env var matches the actual deployment URL |
 | Cold start timeouts | First request after idle times out | Increase `maxDuration` in vercel.json if needed (max 30s on Pro plan) |
 
@@ -667,7 +647,7 @@ List-Unsubscribe: <https://hogcaster.app/unsubscribe/{send_id}>
 |----------|-----------|----------|------------------------|
 | Database size | 500 MB | 8 GB | `broadcast_sends` grows ~1KB/row |
 | API requests | 500K/month | Unlimited | Each page load = 1-3 API calls |
-| Edge function invocations | 500K/month | 2M/month | N/A (HogCaster uses Bun.serve, not edge functions) |
+| Edge function invocations | 500K/month | 2M/month | N/A (HogCaster uses Node/Vercel functions, not edge functions) |
 | Vault secrets | Unlimited | Unlimited | Only 2-4 secrets needed |
 
 ### Storage Growth Estimates

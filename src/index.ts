@@ -1,15 +1,12 @@
-import { config as loadEnv } from "dotenv";
+import { appHandler } from "./routes";
+import { getEnv } from "./lib/config";
+import { startNodeServer } from "./lib/node-server";
 
-loadEnv({ path: ".env" });
-loadEnv({ path: ".env.local", override: true });
+const { PORT } = getEnv();
 
-import { appHandler } from "@/routes";
-
-const port = Number(process.env.PORT ?? 3000);
-
-Bun.serve({
-  port,
-  fetch: appHandler
+await startNodeServer({
+  port: PORT,
+  handler: appHandler
 });
 
-console.log(`HogCaster listening on :${port}`);
+console.log(`HogCaster listening on :${PORT}`);

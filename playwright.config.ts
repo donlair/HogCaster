@@ -1,9 +1,8 @@
 import { defineConfig } from "@playwright/test";
-import { config as loadEnv } from "dotenv";
+import "varlock/auto-load";
+import { getEnv } from "./src/lib/config";
 
-// Load local env files explicitly for E2E, independent of runtime auto-loading behavior.
-loadEnv({ path: ".env" });
-loadEnv({ path: ".env.local", override: true });
+const env = getEnv();
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,7 +11,7 @@ export default defineConfig({
     timeout: 10_000,
   },
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000",
+    baseURL: env.E2E_BASE_URL,
     trace: "on-first-retry",
   },
   reporter: [["list"]],

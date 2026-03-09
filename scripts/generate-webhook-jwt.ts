@@ -2,12 +2,13 @@
  * Generate a Supabase-compatible JWT for the hogcaster_webhook role.
  *
  * Usage:
- *   SUPABASE_JWT_SECRET=<your-jwt-secret> bun run scripts/generate-webhook-jwt.ts
+ *   SUPABASE_JWT_SECRET=<your-jwt-secret> pnpm exec tsx scripts/generate-webhook-jwt.ts
  *
  * The generated token should be stored as SUPABASE_WEBHOOK_KEY in production.
  */
 
 import crypto from "node:crypto";
+import { getEnv } from "../src/lib/config";
 
 function base64url(input: Buffer): string {
   return input.toString("base64url");
@@ -17,14 +18,15 @@ function encodeSegment(obj: Record<string, unknown>): string {
   return base64url(Buffer.from(JSON.stringify(obj)));
 }
 
-const secret = process.env.SUPABASE_JWT_SECRET;
+const env = getEnv();
+const secret = env.SUPABASE_JWT_SECRET;
 if (!secret) {
   console.error("Error: SUPABASE_JWT_SECRET environment variable is required.");
   process.exit(1);
 }
 
 const now = Math.floor(Date.now() / 1000);
-const expiryDays = Number(process.env.JWT_EXPIRY_DAYS) || 365;
+const expiryDays = env.JWT_EXPIRY_DAYS;
 const expirySecs = expiryDays * 24 * 60 * 60;
 
 const header = { alg: "HS256", typ: "JWT" };

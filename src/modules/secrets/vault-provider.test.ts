@@ -1,4 +1,4 @@
-import { F, T } from "@/lib/db-schema";
+import { F, T } from "../../lib/db-schema";
 import { createSupabaseVaultProvider } from "./vault-provider";
 
 function mockDb(config: {

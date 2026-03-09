@@ -1,8 +1,8 @@
-import { serve } from "inngest/bun";
-import { inngest } from "@/inngest/client";
-import { sendBatchFunction } from "@/inngest/functions/send-batch";
-import { sendBroadcastFunction } from "@/inngest/functions/send-broadcast";
-import { purgeExpiredDataFunction } from "@/inngest/functions/purge-expired-data";
+import { serve } from "inngest/next";
+import { inngest } from "./client";
+import { sendBatchFunction } from "./functions/send-batch";
+import { sendBroadcastFunction } from "./functions/send-broadcast";
+import { purgeExpiredDataFunction } from "./functions/purge-expired-data";
 
 export const inngestFunctions = [sendBroadcastFunction, sendBatchFunction, purgeExpiredDataFunction];
 
@@ -15,7 +15,18 @@ type InngestServeHandler = (request: Request) => Promise<Response> | Response;
 
 export async function handleInngestRequest(
   request: Request,
-  serveHandler: InngestServeHandler = inngestServeHandler
+  serveHandler: InngestServeHandler = (incoming) => {
+    switch (incoming.method) {
+      case "GET":
+        return inngestServeHandler.GET(incoming as never, undefined);
+      case "PUT":
+        return inngestServeHandler.PUT(incoming as never, undefined);
+      case "POST":
+        return inngestServeHandler.POST(incoming as never, undefined);
+      default:
+        return new Response("Method Not Allowed", { status: 405 });
+    }
+  }
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname !== "/api/inngest") {

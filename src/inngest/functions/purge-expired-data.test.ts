@@ -1,4 +1,4 @@
-import { T } from "@/lib/db-schema";
+import { T } from "../../lib/db-schema";
 import { purgeExpiredData } from "./purge-expired-data";
 
 describe("purgeExpiredData", () => {

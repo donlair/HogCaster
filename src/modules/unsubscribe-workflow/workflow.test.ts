@@ -1,5 +1,5 @@
-import { T } from "@/lib/db-schema";
-import { ok } from "@/lib/result";
+import { T } from "../../lib/db-schema";
+import { ok } from "../../lib/result";
 import { createUnsubscribeWorkflow } from "./workflow";
 
 function buildDeps() {

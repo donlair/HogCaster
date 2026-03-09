@@ -1,4 +1,4 @@
-import { createAppHandler } from "@/routes";
+import { createAppHandler } from "../../src/routes";
 
 describe("happy path integration", () => {
   it("covers signup -> connect -> create broadcast -> send -> webhook", async () => {
@@ -47,7 +47,7 @@ describe("happy path integration", () => {
     const signup = await app(new Request("http://localhost/api/auth/signup", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "admin@example.com", password: "password123" })
+      body: JSON.stringify({ email: "admin@example.com", password: "__happy_path_fixture_password__" })
     }));
     expect(signup.status).toBe(201);
 

@@ -1,4 +1,4 @@
-import { createCorsMiddleware } from "@/routes/middleware/cors";
+import { createCorsMiddleware } from "./cors";
 
 const APP_URL = "http://localhost:3000";
 const next = async () => new Response("OK", { status: 200 });

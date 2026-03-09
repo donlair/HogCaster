@@ -1,4 +1,4 @@
-import { createAppHandler } from "@/routes";
+import { createAppHandler } from "../../src/routes";
 
 describe("unsubscribe routes", () => {
   it("serves unsubscribe page publicly", async () => {

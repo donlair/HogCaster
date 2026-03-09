@@ -1,7 +1,7 @@
-import type { SubscriptionManager, SubscriptionStatus } from "@/modules/subscription-manager";
-import { json } from "@/lib/http";
-import { parseJsonWithSchema } from "@/lib/validation";
-import { updateSubscriptionSchema } from "@/routes/schemas";
+import type { SubscriptionManager, SubscriptionStatus } from "../../modules/subscription-manager";
+import { json } from "../../lib/http";
+import { parseJsonWithSchema } from "../../lib/validation";
+import { updateSubscriptionSchema } from "../../routes/schemas";
 
 interface SubscriptionsHandlersDeps {
   manager: SubscriptionManager;

@@ -1,4 +1,4 @@
-import type { Middleware } from "@/lib/http";
+import type { Middleware } from "../../lib/http";
 
 const ALLOWED_METHODS = "GET,POST,PUT,PATCH,DELETE,OPTIONS";
 const ALLOWED_HEADERS = "Authorization,Content-Type,HX-Request,HX-Trigger,HX-Target,HX-Current-URL,x-csrf-token";

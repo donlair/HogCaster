@@ -1,5 +1,5 @@
-import { T } from "@/lib/db-schema";
-import { err, ok } from "@/lib/result";
+import { T } from "../../lib/db-schema";
+import { err, ok } from "../../lib/result";
 import { createBroadcastManager } from "./manager";
 
 function createMockDb(record: { id: string; status: string }) {

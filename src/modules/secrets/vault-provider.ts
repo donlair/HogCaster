@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { F, T } from "@/lib/db-schema";
-import { err, ok, type ModuleError, type Result } from "@/lib/result";
+import { F, T } from "../../lib/db-schema";
+import { err, ok, type ModuleError, type Result } from "../../lib/result";
 import type { SecretDescriptor, SecretProvider } from "./types";
 
 function toError(code: string, message: string, context?: Record<string, unknown>): ModuleError {

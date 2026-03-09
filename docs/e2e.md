@@ -3,29 +3,30 @@
 This runbook covers local end-to-end testing for HogCaster using:
 
 - Local Supabase
-- Local Bun app
+- Local Node app
 - Local Inngest dev server
 - Playwright E2E specs (app flow, Resend API, webhook signature flow)
 
 ## 1) Prerequisites
 
-- Bun installed
+- Node 22+ installed
+- `pnpm` available (`corepack enable pnpm`)
 - Supabase CLI installed
 - Dependencies installed:
 
 ```sh
-bun install
+pnpm install
 ```
 
 - Playwright browser installed:
 
 ```sh
-bun run test:e2e:install
+pnpm run test:e2e:install
 ```
 
 ## 2) Local Environment
 
-Create `.env.local` (or equivalent loaded by your dev shell) with project and test vars.
+Create `.env.local` (or equivalent loaded by Varlock) with project and test vars.
 
 Example:
 
@@ -79,13 +80,13 @@ supabase db reset
 Terminal 2:
 
 ```sh
-bun run dev
+pnpm run dev
 ```
 
 Terminal 3:
 
 ```sh
-bun run dev:inngest
+pnpm run dev:inngest
 ```
 
 ## 4) Seed App State
@@ -106,19 +107,19 @@ Notes:
 Run all Playwright E2E:
 
 ```sh
-bun run test:e2e
+pnpm run test:e2e
 ```
 
 Run CI-friendly mode (single worker + line reporter):
 
 ```sh
-bun run test:e2e:ci
+pnpm run test:e2e:ci
 ```
 
 Run headed mode:
 
 ```sh
-bun run test:e2e:headed
+pnpm run test:e2e:headed
 ```
 
 ## 6) DB Load Profile (Optional)
@@ -130,7 +131,7 @@ LOAD_DB_CONFIRM=yes \
 LOAD_DB_TOTAL_SENDS=50000 \
 LOAD_DB_WORKERS=10 \
 LOAD_DB_CLAIM_LIMIT=100 \
-bun run test:load:db
+pnpm run test:load:db
 ```
 
 This script creates a temporary broadcast and seed rows, runs parallel

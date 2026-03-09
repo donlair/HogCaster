@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { json } from "@/lib/http";
+import { json } from "./http";
 
 export async function parseJsonWithSchema<T>(
   request: Request,

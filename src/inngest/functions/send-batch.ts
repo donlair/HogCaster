@@ -1,13 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError, RetryAfterError } from "inngest";
-import { createDbClient } from "@/lib/db";
-import { F, T } from "@/lib/db-schema";
-import { inngest } from "@/inngest/client";
-import { renderEmail } from "@/modules/email-renderer";
-import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
-import { createResendClient } from "@/modules/resend-client";
-import { createSecretProvider, type SecretProvider } from "@/modules/secrets";
-import type { ModuleError } from "@/lib/result";
+import { getEnv } from "../../lib/config";
+import { createDbClient } from "../../lib/db";
+import { F, T } from "../../lib/db-schema";
+import { inngest } from "../client";
+import { renderEmail } from "../../modules/email-renderer";
+import { createPostHogClient, type PostHogClient } from "../../modules/posthog-client";
+import { createResendClient } from "../../modules/resend-client";
+import { createSecretProvider, type SecretProvider } from "../../modules/secrets";
+import type { ModuleError } from "../../lib/result";
 
 interface BroadcastRow {
   id: string;
@@ -45,10 +46,11 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
 }
 
 function getSendBatchFlowControl() {
+  const env = getEnv();
   return {
-    concurrencyLimit: parsePositiveInt(process.env.INNGEST_SEND_BATCH_CONCURRENCY, 10),
-    throttleLimit: parsePositiveInt(process.env.INNGEST_SEND_BATCH_THROTTLE_LIMIT, 5),
-    throttlePeriod: (process.env.INNGEST_SEND_BATCH_THROTTLE_PERIOD?.trim() || "1s") as `${number}s`
+    concurrencyLimit: parsePositiveInt(String(env.INNGEST_SEND_BATCH_CONCURRENCY), 10),
+    throttleLimit: parsePositiveInt(String(env.INNGEST_SEND_BATCH_THROTTLE_LIMIT), 5),
+    throttlePeriod: env.INNGEST_SEND_BATCH_THROTTLE_PERIOD as `${number}s`
   };
 }
 
@@ -480,11 +482,10 @@ export async function loadPostHogClient(
 }
 
 function getSecretProvider(db: SupabaseClient): SecretProvider {
-  const preferred =
-    process.env.SECRET_PROVIDER === "encrypted_db" ? "encrypted_db" : "supabase_vault";
+  const env = getEnv();
   return createSecretProvider(db, {
-    preferred,
-    encryptionKeyBase64: process.env.SECRET_ENCRYPTION_KEY
+    preferred: env.SECRET_PROVIDER,
+    encryptionKeyBase64: env.SECRET_ENCRYPTION_KEY
   });
 }
 
@@ -513,9 +514,10 @@ export const sendBatchFunction = inngest.createFunction(
   })(),
   { event: "broadcast/send-batch" },
   async ({ event }) => {
+    const env = getEnv();
     const db = createDbClient();
     const secretProvider = getSecretProvider(db);
-    const appUrl = process.env.APP_URL;
+    const appUrl = env.APP_URL;
     if (!appUrl) {
       throw new NonRetriableError("APP_URL environment variable is required — unsubscribe links cannot be generated without it");
     }

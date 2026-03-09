@@ -1,4 +1,4 @@
-import type { ModuleError, Result } from "@/lib/result";
+import type { ModuleError, Result } from "../../lib/result";
 
 export type BroadcastStatus = "draft" | "sending" | "sent" | "failed" | "paused";
 

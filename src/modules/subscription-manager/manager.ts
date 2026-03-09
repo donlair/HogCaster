@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { T } from "@/lib/db-schema";
-import { err, ok, type ModuleError, type Result } from "@/lib/result";
+import { T } from "../../lib/db-schema";
+import { err, ok, type ModuleError, type Result } from "../../lib/result";
 import type { SubscriptionManager, SubscriptionRecord, SubscriptionStatus } from "./types";
 
 const STATUS_PRIORITY: SubscriptionStatus[] = [
@@ -207,19 +207,11 @@ export function createSubscriptionManager(db: SupabaseClient): SubscriptionManag
       if ((countResult.count ?? 0) >= 3) {
         const update = await db
           .from(T.SUBSCRIPTIONS)
-          .update({ status: "bounced", bounced_at: new Date().toISOString(), soft_bounced_at: new Date().toISOString() })
+          .update({ status: "soft_bounced", soft_bounced_at: new Date().toISOString() })
           .eq("email", normalized);
 
         if (update.error) {
           return err(toError("DATABASE_ERROR", "Failed to promote soft bounce", { error: update.error.message }));
-        }
-      } else {
-        const softUpdate = await db
-          .from(T.SUBSCRIPTIONS)
-          .update({ status: "soft_bounced", soft_bounced_at: new Date().toISOString() })
-          .eq("email", normalized);
-        if (softUpdate.error) {
-          console.warn("Failed to update subscription to soft_bounced", { email: normalized, error: softUpdate.error.message });
         }
       }
 

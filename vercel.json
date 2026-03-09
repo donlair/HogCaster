@@ -1,18 +1,15 @@
 {
-  "installCommand": "bun install",
+  "installCommand": "pnpm install --frozen-lockfile",
   "framework": null,
   "regions": ["iad1"],
   "functions": {
     "api/public.ts": {
-      "runtime": "@vercel/bun",
       "maxDuration": 30
     },
     "api/private.ts": {
-      "runtime": "@vercel/bun",
       "maxDuration": 30
     },
     "api/inngest.ts": {
-      "runtime": "@vercel/bun",
       "maxDuration": 30
     }
   },

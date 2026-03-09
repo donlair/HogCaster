@@ -5,21 +5,20 @@
  *   POSTHOG_API_KEY=phx_xxx \
  *   POSTHOG_INSTANCE_URL=https://us.posthog.com \
  *   POSTHOG_PROJECT_ID=12345 \
- *   bun run validate:posthog
+ *   pnpm run validate:posthog
  */
 
-import { config as loadEnv } from "dotenv";
+import "varlock/auto-load";
 import { z } from "zod";
+import { getEnv } from "../src/lib/config";
 import { createPostHogClient } from "../src/modules/posthog-client/client";
-
-loadEnv({ path: ".env" });
-loadEnv({ path: ".env.local", override: true });
 
 // ── Env vars ────────────────────────────────────────────────────────────────
 
-const POSTHOG_API_KEY = process.env.POSTHOG_API_KEY;
-const POSTHOG_INSTANCE_URL = process.env.POSTHOG_INSTANCE_URL;
-const POSTHOG_PROJECT_ID = process.env.POSTHOG_PROJECT_ID;
+const env = getEnv();
+const POSTHOG_API_KEY = env.POSTHOG_API_KEY;
+const POSTHOG_INSTANCE_URL = env.POSTHOG_INSTANCE_URL;
+const POSTHOG_PROJECT_ID = env.POSTHOG_PROJECT_ID;
 
 if (!POSTHOG_API_KEY || !POSTHOG_INSTANCE_URL || !POSTHOG_PROJECT_ID) {
   console.error(`Missing required environment variables.
@@ -28,7 +27,7 @@ Usage:
   POSTHOG_API_KEY=phx_xxx \\
   POSTHOG_INSTANCE_URL=https://us.posthog.com \\
   POSTHOG_PROJECT_ID=12345 \\
-  bun run validate:posthog`);
+  pnpm run validate:posthog`);
   process.exit(1);
 }
 

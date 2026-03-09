@@ -2,6 +2,7 @@ export function renderLayout(params: {
   title: string;
   content: string;
   fullPage?: boolean;
+  isLoggedIn?: boolean;
 }): string {
   if (!params.fullPage) {
     return params.content;
@@ -32,11 +33,15 @@ export function renderLayout(params: {
 <body>
   <main class="shell">
     <nav class="nav">
-      <a href="/broadcasts">Broadcasts</a>
+      ${
+        params.isLoggedIn
+          ? `<a href="/broadcasts">Broadcasts</a>
       <a href="/subscriptions">Subscriptions</a>
       <a href="/settings">Settings</a>
       <a href="/setup">Setup</a>
-      <a href="/login">Login</a>
+      <form method="POST" action="/api/auth/logout" style="margin:0"><button type="submit" style="background:var(--soft);color:var(--accent);border:0;padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit">Logout</button></form>`
+          : `<a href="/login">Login</a>`
+      }
     </nav>
     <section id="content" class="card">${params.content}</section>
   </main>

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createDbClient } from "@/lib/db";
-import { T } from "@/lib/db-schema";
-import { inngest } from "@/inngest/client";
+import { createDbClient } from "../../lib/db";
+import { T } from "../../lib/db-schema";
+import { inngest } from "../client";
 
 export interface PurgeCounts {
   broadcast_sends: number;

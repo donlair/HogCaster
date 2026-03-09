@@ -1,4 +1,4 @@
-import { json, type Middleware } from "@/lib/http";
+import { json, type Middleware } from "../../lib/http";
 
 export const errorHandlerMiddleware: Middleware = async (_request, next) => {
   try {

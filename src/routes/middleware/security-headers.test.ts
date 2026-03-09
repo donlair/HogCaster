@@ -1,4 +1,4 @@
-import { securityHeadersMiddleware } from "@/routes/middleware/security-headers";
+import { securityHeadersMiddleware } from "./security-headers";
 
 describe("securityHeadersMiddleware", () => {
   const next = async () => new Response("OK", { status: 200 });

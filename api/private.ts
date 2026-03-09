@@ -13,13 +13,11 @@ function isPrivatePath(pathname: string): boolean {
   );
 }
 
-export default {
-  async fetch(request: Request): Promise<Response> {
-    const pathname = new URL(request.url).pathname;
-    if (!isPrivatePath(pathname)) {
-      return new Response("Not Found", { status: 404 });
-    }
-
-    return appHandler(request);
+export default async function handler(request: Request): Promise<Response> {
+  const pathname = new URL(request.url).pathname;
+  if (!isPrivatePath(pathname)) {
+    return new Response("Not Found", { status: 404 });
   }
-};
+
+  return appHandler(request);
+}

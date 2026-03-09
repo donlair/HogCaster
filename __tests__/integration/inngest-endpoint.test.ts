@@ -1,4 +1,4 @@
-import { handleInngestRequest } from "@/inngest";
+import { handleInngestRequest } from "../../src/inngest";
 
 describe("inngest endpoint", () => {
   it("rejects unsupported methods", async () => {

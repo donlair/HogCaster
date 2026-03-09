@@ -1,4 +1,4 @@
-import { err, ok, type ModuleError, type Result } from "@/lib/result";
+import { err, ok, type ModuleError, type Result } from "../../../lib/result";
 import { asModuleError, type PostHogCaptureHttpClient } from "../http";
 import type { PostHogCaptureBatchInput, PostHogCaptureEvent } from "../types";
 

@@ -1,5 +1,5 @@
 import { NonRetriableError, RetryAfterError } from "inngest";
-import { F, T } from "@/lib/db-schema";
+import { F, T } from "../../lib/db-schema";
 import { processBroadcastBatch, handleSendBatchFailure, loadPostHogClient } from "./send-batch";
 
 type SendRow = { id: string; recipient_email: string; posthog_distinct_id: string | null };

@@ -1,4 +1,4 @@
-import { createAuthHandlers } from "@/endpoints/public/auth";
+import { createAuthHandlers } from "../../src/endpoints/public/auth";
 
 function createDeps(options?: { adminInsertErrorCode?: string; signupError?: string }) {
   const deleteUser = vi.fn(async () => ({ error: null }));

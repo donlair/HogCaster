@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { T } from "@/lib/db-schema";
-import { err, ok, type ModuleError, type Result } from "@/lib/result";
-import { createResendClient } from "@/modules/resend-client";
-import type { SecretProvider } from "@/modules/secrets";
+import { T } from "../../lib/db-schema";
+import { err, ok, type ModuleError, type Result } from "../../lib/result";
+import { createResendClient } from "../resend-client";
+import type { SecretProvider } from "../secrets";
 import type { ComplianceCheck, CompliancePreflight, CompliancePreflightReport } from "./types";
 
 function asError(code: string, message: string, context?: Record<string, unknown>): ModuleError {

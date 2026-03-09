@@ -1,7 +1,7 @@
 import {
   InMemoryRateLimitStore,
   UpstashRateLimitStore
-} from "@/routes/middleware/rate-limit";
+} from "./rate-limit";
 
 describe("UpstashRateLimitStore", () => {
   const originalFetch = globalThis.fetch;

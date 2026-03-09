@@ -1,4 +1,4 @@
-import type { Middleware } from "@/lib/http";
+import type { Middleware } from "../../lib/http";
 
 const CSP = [
   "default-src 'self'",

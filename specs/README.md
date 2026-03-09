@@ -63,7 +63,7 @@ Start with the foundational decisions, then explore areas relevant to your work.
 
 ### Foundational (Read First)
 
-- [ADR-001: Tech Stack](./adr/001-tech-stack.md) — why Bun, Inngest, Supabase, Resend
+- [ADR-001: Tech Stack](./adr/001-tech-stack.md) — original stack rationale; note the current runtime baseline is Node 22 + pnpm + Varlock
 - [ADR-002: Single-Tenant Model](./adr/002-multi-tenancy.md) — single-tenant deployment decision
 - [Roadmap](./roadmap.md) — MVP scope, version plan, resolved open questions
 
@@ -103,7 +103,7 @@ Start with the foundational decisions, then explore areas relevant to your work.
 | [webhook-processor](./modules/webhook-processor.md) | Webhook verification + event parsing |
 | [event-forwarder](./modules/event-forwarder.md) | Webhook → PostHog event transform |
 | [email-renderer](./modules/email-renderer.md) | Markdown → HTML + template variable substitution |
-| [inngest-functions](./modules/inngest-functions.md) | Inngest function definitions (Bun adapter) |
+| [inngest-functions](./modules/inngest-functions.md) | Inngest function definitions (Node/Vercel adapter) |
 | [unsubscribe-workflow](./modules/unsubscribe-workflow.md) | Unsubscribe flow workflow (RFC 8058) |
 
 ### Integration
@@ -116,7 +116,7 @@ Start with the foundational decisions, then explore areas relevant to your work.
 
 ### Operations
 
-- [Deployment](./ops/deployment.md) — Bun server config, env vars, migrations, CI/CD
+- [Deployment](./ops/deployment.md) — Node server config, Varlock env schema, migrations, CI/CD
 - [Observability](./ops/observability.md) — logging, monitoring, alerting, retention, runbooks
 
 ### Testing
@@ -125,8 +125,9 @@ Start with the foundational decisions, then explore areas relevant to your work.
 
 ### Developer Tooling
 
-- Lint/format: Biome (`bun run lint`, `bun run format`)
-- Local jobs: Inngest dev server (`bun run dev:inngest`)
+- Runtime baseline: Node 22+, `pnpm`, `varlock`
+- Lint/format: Biome (`pnpm run lint`, `pnpm run format`)
+- Local jobs: Inngest dev server (`pnpm run dev:inngest`)
 
 ### Project
 

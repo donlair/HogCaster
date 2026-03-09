@@ -1,4 +1,5 @@
-import { getModules as getAppModules, type AppModules } from "@/lib/modules";
+import { T } from "../../lib/db-schema";
+import { getModules as getAppModules, type AppModules } from "../../lib/modules";
 import { createAuthHandlers } from "./auth";
 import { handleHealth } from "./health";
 import { createPageHandlers } from "./pages";
@@ -57,6 +58,22 @@ export function createPublicEndpoints(modules?: AppModules) {
         });
         return webhooksHandlers.resend(request);
       }
+    },
+    checkConnectionsConfigured: async (): Promise<boolean> => {
+      const db = ensureModules().db;
+      const [posthog, resend] = await Promise.all([
+        db
+          .from(T.POSTHOG_CONNECTIONS)
+          .select("singleton")
+          .eq("singleton", true)
+          .maybeSingle(),
+        db
+          .from(T.RESEND_CONNECTIONS)
+          .select("singleton")
+          .eq("singleton", true)
+          .maybeSingle(),
+      ]);
+      return Boolean(posthog.data) && Boolean(resend.data);
     },
     unsubscribeHandlers: {
       getPage: (request: Request, sendId: string) => {

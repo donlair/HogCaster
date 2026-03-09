@@ -1,7 +1,7 @@
 import { handleInngestRequest } from "../src/inngest";
 
-export default {
-  async fetch(request: Request): Promise<Response> {
-    return handleInngestRequest(request);
-  }
-};
+export const GET = handleInngestRequest;
+export const POST = handleInngestRequest;
+export const PUT = handleInngestRequest;
+
+export default handleInngestRequest;

@@ -4,31 +4,31 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-HogCaster — single-tenant email broadcast system connecting PostHog cohorts to Resend, orchestrated by Inngest background jobs. Deployed on Vercel with Bun runtime.
+HogCaster — single-tenant email broadcast system connecting PostHog cohorts to Resend, orchestrated by Inngest background jobs. Deployed on Vercel with the Node.js runtime.
 
 ## Commands
 
 ```bash
-bun run dev                  # Local dev server
-bun run dev:inngest          # Inngest dev server
-bun run test                 # All tests (vitest)
-bun run test:unit            # Unit tests only (src/)
-bun run test:integration     # Integration tests (__tests__/)
-bunx vitest run path/to/file # Single test file
-bun run typecheck            # tsc --noEmit
-bun run lint                 # Biome lint
-bun run lint:fix             # Biome auto-fix
-bun run format               # Biome format
-bun run test:e2e             # Playwright E2E
+pnpm run dev                 # Local dev server
+pnpm run dev:inngest         # Inngest dev server
+pnpm run test                # All tests (vitest)
+pnpm run test:unit           # Unit tests only (src/)
+pnpm run test:integration    # Integration tests (__tests__/)
+pnpm exec vitest run path/to/file # Single test file
+pnpm run typecheck           # tsc --noEmit
+pnpm run lint                # Biome lint
+pnpm run lint:fix            # Biome auto-fix
+pnpm run format              # Biome format
+pnpm run test:e2e            # Playwright E2E
 ```
 
 ## Architecture
 
-**Stack:** Bun + Supabase (Postgres) + Resend + PostHog + Inngest + Vercel. UI is HTMX + server-rendered HTML (no frontend build). Testing with Vitest + MSW for HTTP mocking.
+**Stack:** Node.js 22 + Supabase (Postgres) + Resend + PostHog + Inngest + Vercel + Varlock. UI is HTMX + server-rendered HTML (no frontend build). Testing with Vitest + MSW for HTTP mocking.
 
 **Entry points:**
-- `src/index.ts` — local Bun.serve() entry
-- `api/index.ts` — Vercel serverless handler
+- `src/index.ts` — local Node HTTP server entry
+- `api/public.ts` / `api/private.ts` — Vercel serverless handlers
 - `api/inngest.ts` — Inngest endpoint
 
 **Dependency injection:** `src/lib/modules.ts` → `getModules()` is the composition root. All modules are wired here via factory functions with explicit dependencies (no global state). PostHog client is lazy-loaded.
@@ -43,15 +43,13 @@ bun run test:e2e             # Playwright E2E
 
 **Background jobs (Inngest):** `send-broadcast` (streaming orchestrator), `send-batch` (claim-based worker with retry classification), `purge-expired-data` (retention cleanup).
 
-**Secrets:** Provider abstraction in `src/modules/secrets/` — Supabase Vault (preferred) or encrypted DB fallback, selected via `SECRET_PROVIDER` env var.
-
-**Path alias:** `@/*` maps to `src/*`.
+**Secrets:** Provider abstraction in `src/modules/secrets/` — Supabase Vault (preferred) or encrypted DB fallback, selected via `SECRET_PROVIDER` env var. Varlock + `.env.schema` is the repository env contract, with optional 1Password resolution via `OP_TOKEN` or local desktop auth.
 
 ## Live Test Send
 
 To send a real test email through the full pipeline locally:
 
-1. Start both servers in separate terminals: `bun run dev` and `bun run dev:inngest`
+1. Start both servers in separate terminals: `pnpm run dev` and `pnpm run dev:inngest`
 2. Verify Inngest synced functions at http://localhost:8288 (should show 4 functions)
 3. Sign up / log in via `POST /api/auth/signup` or `POST /api/auth/login` to get a session cookie
 4. POST requests to private APIs require the `X-CSRF-Token` header (value from the `csrf_token` cookie, before the `.` separator)

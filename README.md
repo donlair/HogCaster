@@ -2,7 +2,7 @@
 
 A single-tenant email broadcast system that connects **PostHog cohorts** to **Resend** for targeted email delivery, with **Inngest** for reliable background job orchestration.
 
-> **Project status (February 7, 2026):** Core platform, APIs, and send pipeline are feature-complete with full error-path hardening. CI/CD pipeline (GitHub Actions) passes end-to-end: `bun run typecheck` (0 errors), `bun run lint` (0 errors), and `bun run test` (125 tests, 34 files) all green. Vercel config is hardened with `@vercel/bun` runtime, security headers, and rewrites. Environment validation and post-deployment smoke tests are in place. Remaining work is staging validation (E2E pass gates, 1M+ soak profiling) and operational drills.
+> **Project status (March 9, 2026):** Core platform, APIs, and send pipeline are feature-complete with full error-path hardening. The repo now targets Node.js 22 + `pnpm`, uses Varlock for environment loading/validation, and deploys on Vercel's Node runtime. Remaining work is staging validation (E2E pass gates, 1M+ soak profiling) and operational drills.
 
 ## Architecture
 
@@ -12,12 +12,12 @@ See [specs/README.md](specs/README.md) for the full system architecture diagram,
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| Runtime | [Bun](https://bun.sh) | HTTP server, TypeScript execution |
+| Runtime | [Node.js 22+](https://nodejs.org/) | HTTP server, TypeScript execution |
 | Database | [Supabase](https://supabase.com) (Postgres) | Data storage, auth, encryption (Vault) |
 | Email | [Resend](https://resend.com) | Transactional email delivery |
 | Cohorts | [PostHog](https://posthog.com) | Cohort management, person data |
 | Jobs | [Inngest](https://inngest.com) | Background job orchestration, fan-out |
-| Hosting | [Vercel](https://vercel.com) | Serverless deployment (Bun runtime) |
+| Hosting | [Vercel](https://vercel.com) | Serverless deployment (Node runtime) |
 | UI | HTMX + server-rendered HTML | No frontend build step |
 
 ## Directory Overview
@@ -73,17 +73,24 @@ You can override these env vars per environment after load-calibration runs.
 
 HogCaster uses a least-privilege `hogcaster_webhook` Postgres role for webhook and unsubscribe endpoints. To set it up:
 
-1. Generate a JWT: `SUPABASE_JWT_SECRET=<secret> bun run scripts/generate-webhook-jwt.ts`
+1. Generate a JWT: `SUPABASE_JWT_SECRET=<secret> pnpm exec tsx scripts/generate-webhook-jwt.ts`
 2. Set `SUPABASE_WEBHOOK_KEY` to the generated token in your environment
+
+### Environment and Secrets
+
+- `.env.schema` is the canonical env contract for the repo.
+- Varlock loads local `.env` files and can resolve 1Password references.
+- Use `OP_TOKEN` in hosted environments, or local 1Password desktop/CLI auth during development.
+- Copy the values you need from `.env.schema` into `.env.local`.
 
 ### Daily Development Commands
 
 ```sh
-bun install
-bun run typecheck
-bun run lint
-bun run test
-bun run test:e2e
+pnpm install
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+pnpm run test:e2e
 ```
 
 ### Local Development with Inngest
@@ -91,11 +98,11 @@ bun run test:e2e
 Run the app and Inngest dev server in separate terminals:
 
 ```sh
-bun run dev
+pnpm run dev
 ```
 
 ```sh
-bun run dev:inngest
+pnpm run dev:inngest
 ```
 
 The Inngest dev server syncs functions from:
@@ -108,8 +115,8 @@ To send a real test email through the full broadcast pipeline locally:
 
 1. Start the app and Inngest dev server in separate terminals:
    ```sh
-   bun run dev
-   bun run dev:inngest
+   pnpm run dev
+   pnpm run dev:inngest
    ```
 2. Verify Inngest synced functions by visiting http://localhost:8288 (should show 4 functions: `send-broadcast`, `send-batch`, `send-batch (failure)`, `purge-expired-data`)
 3. Sign up a test user (first time only):
@@ -177,10 +184,10 @@ curl -X POST http://localhost:3000/api/broadcasts/<id>/reset \
 ### CI/CD and Deployment
 
 - **GitHub Actions** (`.github/workflows/ci.yml`): quality (lint + typecheck) then test jobs — all passing
-- **TypeScript typecheck**: `bun run typecheck` via `tsc --noEmit` (0 errors)
-- **Environment validation**: `scripts/validate-env.sh` checks 8 required env vars
+- **TypeScript typecheck**: `pnpm run typecheck` via `tsc --noEmit`
+- **Environment validation**: `scripts/validate-env.sh` validates the Varlock schema and active secret sources
 - **Post-deployment smoke tests**: `scripts/smoke-test.sh` runs 4 HTTP checks (health, auth, webhook, static)
-- **Vercel config**: hardened `vercel.json` with `@vercel/bun` runtime, `maxDuration: 30`, rewrites, edge security headers
+- **Vercel config**: hardened `vercel.json` with Node runtime defaults, `maxDuration: 30`, rewrites, and security headers
 
 ## Database Migrations
 
@@ -203,9 +210,9 @@ supabase db push
 This project uses [Biome](https://biomejs.dev) for linting and formatting.
 
 ```sh
-bun run lint
-bun run lint:fix
-bun run format
+pnpm run lint
+pnpm run lint:fix
+pnpm run format
 ```
 
 ## Resend E2E Testing (Playwright)
@@ -226,9 +233,9 @@ Environment variables:
 Commands:
 
 ```sh
-bun run test:e2e:install
-bun run test:e2e
-bun run test:e2e:ci
+pnpm run test:e2e:install
+pnpm run test:e2e
+pnpm run test:e2e:ci
 ```
 
 Reference docs:
@@ -242,8 +249,8 @@ Reference docs:
 Run the send-batch load harness:
 
 ```sh
-bun run test:load
-bun run test:load:db
+pnpm run test:load
+pnpm run test:load:db
 ```
 
 Optional env overrides:

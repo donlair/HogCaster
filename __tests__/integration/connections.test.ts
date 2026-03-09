@@ -1,4 +1,4 @@
-import { createAppHandler } from "@/routes";
+import { createAppHandler } from "../../src/routes";
 
 function buildConnectionHandlers() {
   return {

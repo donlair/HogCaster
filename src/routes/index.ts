@@ -1,17 +1,18 @@
-import { createAuthClient } from "@/lib/auth-client";
-import { extractSessionToken } from "@/lib/cookies";
-import { compose } from "@/lib/http";
-import { handleInngestRequest } from "@/inngest";
-import { createPrivateEndpoints, type PrivateEndpoints } from "@/endpoints/private";
-import { createPublicEndpoints, type PublicEndpoints } from "@/endpoints/public";
-import { createCorsMiddleware } from "@/routes/middleware/cors";
-import { createCsrfMiddleware } from "@/routes/middleware/csrf";
-import { errorHandlerMiddleware } from "@/routes/middleware/error-handler";
+import { createAuthClient } from "../lib/auth-client";
+import { getConfig } from "../lib/config";
+import { extractSessionToken } from "../lib/cookies";
+import { compose } from "../lib/http";
+import { handleInngestRequest } from "../inngest";
+import { createPrivateEndpoints, type PrivateEndpoints } from "../endpoints/private";
+import { createPublicEndpoints, type PublicEndpoints } from "../endpoints/public";
+import { createCorsMiddleware } from "./middleware/cors";
+import { createCsrfMiddleware } from "./middleware/csrf";
+import { errorHandlerMiddleware } from "./middleware/error-handler";
 import {
   createRateLimitMiddleware,
   type RateLimitStore
-} from "@/routes/middleware/rate-limit";
-import { securityHeadersMiddleware } from "@/routes/middleware/security-headers";
+} from "./middleware/rate-limit";
+import { securityHeadersMiddleware } from "./middleware/security-headers";
 
 interface AuthRouteHandlers {
   signup: (request: Request) => Promise<Response>;
@@ -63,13 +64,13 @@ interface UnsubscribeRouteHandlers {
 interface PageRouteHandlers {
   login: (request: Request) => Response;
   signup: (request: Request) => Response;
-  setup: (request: Request) => Response;
-  settings: (request: Request) => Response;
-  broadcasts: (request: Request) => Response;
-  broadcastNew: (request: Request) => Response;
-  broadcastDetail: (request: Request, id: string) => Response;
-  broadcastEdit: (request: Request, id: string) => Response;
-  subscriptions: (request: Request) => Response;
+  setup: (request: Request, isLoggedIn: boolean) => Response;
+  settings: (request: Request, isLoggedIn: boolean) => Response;
+  broadcasts: (request: Request, isLoggedIn: boolean) => Response;
+  broadcastNew: (request: Request, isLoggedIn: boolean) => Response;
+  broadcastDetail: (request: Request, id: string, isLoggedIn: boolean) => Response;
+  broadcastEdit: (request: Request, id: string, isLoggedIn: boolean) => Response;
+  subscriptions: (request: Request, isLoggedIn: boolean) => Response;
 }
 
 function createDefaultPublicEndpoints(): PublicEndpoints {
@@ -115,34 +116,53 @@ async function dispatch(
     return publicEndpoints.pageHandlers.signup(request);
   }
 
-  if (request.method === "GET" && url.pathname === "/setup") {
-    return publicEndpoints.pageHandlers.setup(request);
-  }
+  // Protected page routes — require auth, redirect to /login if not authenticated
+  const protectedPages = ["/setup", "/settings", "/broadcasts", "/subscriptions"];
+  const isProtectedPage =
+    request.method === "GET" &&
+    (protectedPages.includes(url.pathname) || url.pathname.startsWith("/broadcasts/"));
+  if (isProtectedPage) {
+    const isLoggedIn = await authorize(request);
+    if (!isLoggedIn) {
+      return new Response(null, {
+        status: 302,
+        headers: { location: "/login" },
+      });
+    }
 
-  if (request.method === "GET" && url.pathname === "/settings") {
-    return publicEndpoints.pageHandlers.settings(request);
-  }
+    if (url.pathname !== "/setup") {
+      const configured = await publicEndpoints.checkConnectionsConfigured();
+      if (!configured) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "/setup" },
+        });
+      }
+    }
 
-  if (request.method === "GET" && url.pathname === "/broadcasts") {
-    return publicEndpoints.pageHandlers.broadcasts(request);
-  }
-
-  if (request.method === "GET" && url.pathname === "/broadcasts/new") {
-    return publicEndpoints.pageHandlers.broadcastNew(request);
-  }
-
-  if (request.method === "GET" && /^\/broadcasts\/[^/]+$/.test(url.pathname)) {
-    const id = url.pathname.split("/")[2] ?? "";
-    return publicEndpoints.pageHandlers.broadcastDetail(request, id);
-  }
-
-  if (request.method === "GET" && /^\/broadcasts\/[^/]+\/edit$/.test(url.pathname)) {
-    const id = url.pathname.split("/")[2] ?? "";
-    return publicEndpoints.pageHandlers.broadcastEdit(request, id);
-  }
-
-  if (request.method === "GET" && url.pathname === "/subscriptions") {
-    return publicEndpoints.pageHandlers.subscriptions(request);
+    if (url.pathname === "/setup") {
+      return publicEndpoints.pageHandlers.setup(request, true);
+    }
+    if (url.pathname === "/settings") {
+      return publicEndpoints.pageHandlers.settings(request, true);
+    }
+    if (url.pathname === "/broadcasts") {
+      return publicEndpoints.pageHandlers.broadcasts(request, true);
+    }
+    if (url.pathname === "/broadcasts/new") {
+      return publicEndpoints.pageHandlers.broadcastNew(request, true);
+    }
+    if (/^\/broadcasts\/[^/]+\/edit$/.test(url.pathname)) {
+      const id = url.pathname.split("/")[2] ?? "";
+      return publicEndpoints.pageHandlers.broadcastEdit(request, id, true);
+    }
+    if (/^\/broadcasts\/[^/]+$/.test(url.pathname)) {
+      const id = url.pathname.split("/")[2] ?? "";
+      return publicEndpoints.pageHandlers.broadcastDetail(request, id, true);
+    }
+    if (url.pathname === "/subscriptions") {
+      return publicEndpoints.pageHandlers.subscriptions(request, true);
+    }
   }
 
   if (request.method === "POST" && url.pathname === "/api/auth/signup") {
@@ -360,4 +380,6 @@ export function createAppHandler(
   );
 }
 
-export const appHandler = createAppHandler({ appUrl: process.env.APP_URL });
+export const appHandler = createAppHandler({
+  appUrl: getConfig().APP_URL
+});

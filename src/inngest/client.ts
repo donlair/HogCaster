@@ -1,4 +1,5 @@
 import { Inngest } from "inngest";
+import { getEnv } from "../lib/config";
 
 export type AppEvents = {
   "broadcast/send": { data: { broadcastId: string } };
@@ -6,9 +7,11 @@ export type AppEvents = {
   "maintenance/purge-expired-data": { data: { triggeredAt: string } };
 };
 
+const env = getEnv();
+
 export const inngest = new Inngest({
   id: "hogcaster",
   name: "HogCaster",
-  eventKey: process.env.INNGEST_EVENT_KEY,
-  isDev: process.env.NODE_ENV !== "production"
+  eventKey: env.INNGEST_EVENT_KEY,
+  isDev: env.NODE_ENV !== "production"
 });

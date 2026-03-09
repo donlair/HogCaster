@@ -1,7 +1,7 @@
-import { json } from "@/lib/http";
-import type { PostHogClient } from "@/modules/posthog-client";
-import { extractMemberEmail } from "@/modules/posthog-client/person-mappers";
-import type { SubscriptionManager } from "@/modules/subscription-manager";
+import { json } from "../../lib/http";
+import type { PostHogClient } from "../../modules/posthog-client";
+import { extractMemberEmail } from "../../modules/posthog-client/person-mappers";
+import type { SubscriptionManager } from "../../modules/subscription-manager";
 
 interface CohortsHandlersDeps {
   posthogClient: PostHogClient;

@@ -1,4 +1,4 @@
-import { T } from "@/lib/db-schema";
+import { T } from "../../lib/db-schema";
 import { orchestrateBroadcastSend } from "./send-broadcast";
 
 function createMember(email: string) {

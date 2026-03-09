@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getConfig, getEnv } from "../../src/lib/config";
 import { F, T } from "../../src/lib/db-schema";
 
 interface Config {
@@ -8,28 +9,14 @@ interface Config {
   runConfirmed: boolean;
 }
 
-function envNumber(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (!raw) return fallback;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
 function loadConfig(): Config {
+  const env = getEnv();
   return {
-    totalSends: Math.max(1, Math.floor(envNumber("LOAD_DB_TOTAL_SENDS", 50_000))),
-    workers: Math.max(1, Math.floor(envNumber("LOAD_DB_WORKERS", 10))),
-    claimLimit: Math.max(1, Math.min(500, Math.floor(envNumber("LOAD_DB_CLAIM_LIMIT", 100)))),
-    runConfirmed: process.env.LOAD_DB_CONFIRM === "yes"
+    totalSends: Math.max(1, Math.floor(env.LOAD_DB_TOTAL_SENDS)),
+    workers: Math.max(1, Math.floor(env.LOAD_DB_WORKERS)),
+    claimLimit: Math.max(1, Math.min(500, Math.floor(env.LOAD_DB_CLAIM_LIMIT))),
+    runConfirmed: env.LOAD_DB_CONFIRM
   };
-}
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value || value.trim().length === 0) {
-    throw new Error(`Missing required env var: ${name}`);
-  }
-  return value.trim();
 }
 
 function percentile(values: number[], p: number): number {
@@ -146,8 +133,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const supabaseUrl = requireEnv("SUPABASE_URL");
-  const serviceRoleKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const { SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey } = getConfig();
   const db = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
@@ -193,4 +179,3 @@ async function main(): Promise<void> {
 }
 
 await main();
-

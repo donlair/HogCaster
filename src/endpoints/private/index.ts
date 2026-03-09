@@ -1,4 +1,4 @@
-import { getModules as getAppModules, type AppModules } from "@/lib/modules";
+import { getModules as getAppModules, type AppModules } from "../../lib/modules";
 import { createBroadcastHandlers } from "./broadcasts";
 import { createCohortsHandlers } from "./cohorts";
 import { createConnectionHandlers } from "./connections";

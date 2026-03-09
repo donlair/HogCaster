@@ -1,4 +1,4 @@
-import { createAppHandler } from "@/routes";
+import { createAppHandler } from "../../src/routes";
 
 describe("webhooks route", () => {
   it("does not require auth and returns processor result", async () => {
@@ -28,7 +28,7 @@ describe("webhooks route", () => {
   });
 
   it("maps signature failures to 401 in handler", async () => {
-    const { createWebhooksHandlers } = await import("@/endpoints/public/webhooks");
+    const { createWebhooksHandlers } = await import("../../src/endpoints/public/webhooks");
 
     const handlers = createWebhooksHandlers({
       processor: {

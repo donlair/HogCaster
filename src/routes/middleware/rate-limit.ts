@@ -1,4 +1,5 @@
-import type { Middleware } from "@/lib/http";
+import type { Middleware } from "../../lib/http";
+import { getEnv } from "../../lib/config";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -86,8 +87,9 @@ export class UpstashRateLimitStore implements RateLimitStore {
 }
 
 function maybeCreateUpstashStoreFromEnv(): RateLimitStore | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  const env = getEnv();
+  const url = env.UPSTASH_REDIS_REST_URL;
+  const token = env.UPSTASH_REDIS_REST_TOKEN;
 
   if (!url || !token) {
     return null;

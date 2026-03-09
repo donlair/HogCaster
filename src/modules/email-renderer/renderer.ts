@@ -2,7 +2,7 @@ import DOMPurify from "isomorphic-dompurify";
 import { marked } from "marked";
 import type { RenderBroadcast, RenderedEmail, RenderRecipient } from "./types";
 
-const VARIABLE_REGEX = /\{\{\s*([a-zA-Z0-9_.$-]+)\s*\}\}/g;
+const VARIABLE_REGEX = /\{\{\s*([a-zA-Z0-9_.$-]+)(?:\s*\|\s*default:\s*"([^"]*)")?\s*\}\}/g;
 
 function escapeHtml(value: string): string {
   return value
@@ -29,9 +29,9 @@ export function renderTemplate(
 ): string {
   const escapeValues = options?.escapeValues ?? true;
 
-  return template.replace(VARIABLE_REGEX, (_match, key: string) => {
+  return template.replace(VARIABLE_REGEX, (_match, key: string, defaultValue?: string) => {
     const raw = variables[key];
-    const value = raw == null ? "" : String(raw);
+    const value = raw == null ? (defaultValue ?? "") : String(raw);
     return escapeValues ? escapeHtml(value) : value;
   });
 }

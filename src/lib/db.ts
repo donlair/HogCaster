@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { getConfig } from "@/lib/config";
+import { getConfig } from "./config";
 
 export function createDbClient(): SupabaseClient {
   const config = getConfig();

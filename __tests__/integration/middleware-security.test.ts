@@ -1,4 +1,4 @@
-import { createAppHandler } from "@/routes";
+import { createAppHandler } from "../../src/routes";
 
 describe("security middleware", () => {
   it("enforces CSRF on protected mutation routes", async () => {

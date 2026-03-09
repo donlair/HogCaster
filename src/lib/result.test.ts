@@ -8,7 +8,7 @@ import {
   map,
   ok,
   type Result
-} from "@/lib/result";
+} from "./result";
 
 describe("result helpers", () => {
   it("creates ok and err variants", () => {

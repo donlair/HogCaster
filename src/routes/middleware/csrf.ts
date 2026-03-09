@@ -1,4 +1,5 @@
-import type { Middleware } from "@/lib/http";
+import type { Middleware } from "../../lib/http";
+import { getEnv } from "../../lib/config";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_COOKIE_NAME = "csrf_token";
@@ -72,11 +73,12 @@ export function createCsrfMiddleware(options?: {
   csrfSecret?: string;
   nodeEnv?: string;
 }): Middleware {
+  const env = getEnv();
   const isProtectedPath =
     options?.isProtectedPath ??
     ((path: string) => path.startsWith("/api/") && !path.startsWith("/api/auth/") && !path.startsWith("/api/webhooks/") && !path.startsWith("/api/inngest"));
-  const csrfSecret = options?.csrfSecret ?? (process.env.CSRF_SECRET || "insecure-dev-csrf-secret");
-  const isProduction = (options?.nodeEnv ?? process.env.NODE_ENV) === "production";
+  const csrfSecret = options?.csrfSecret ?? env.CSRF_SECRET;
+  const isProduction = (options?.nodeEnv ?? env.NODE_ENV) === "production";
 
   return async (request, next) => {
     const url = new URL(request.url);

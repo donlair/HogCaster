@@ -45,6 +45,21 @@ describe("email renderer", () => {
     expect(html).toContain("To unsubscribe");
   });
 
+  it("uses default value when variable is missing", () => {
+    const output = renderTemplate('Hello {{first_name | default: "there"}}', {});
+    expect(output).toBe("Hello there");
+  });
+
+  it("uses variable value when present (ignores default)", () => {
+    const output = renderTemplate('Hello {{first_name | default: "there"}}', { first_name: "Sam" });
+    expect(output).toBe("Hello Sam");
+  });
+
+  it("extracts variables with default syntax", () => {
+    const vars = extractVariables('Hi {{first_name | default: "there"}} {{last_name}}');
+    expect(vars).toEqual(["first_name", "last_name"]);
+  });
+
   it("renders full email pipeline", () => {
     const rendered = renderEmail(
       {

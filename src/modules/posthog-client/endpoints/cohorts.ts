@@ -1,4 +1,4 @@
-import { err, ok, type ModuleError, type Result } from "@/lib/result";
+import { err, ok, type ModuleError, type Result } from "../../../lib/result";
 import { asModuleError, type PostHogHttpClient } from "../http";
 import { parseNextOffset, parseNextPath, type PostHogApiList } from "../pagination";
 import type {

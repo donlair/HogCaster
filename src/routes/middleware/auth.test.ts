@@ -1,5 +1,5 @@
-import { createAuthMiddleware } from "@/routes/middleware/auth";
-import type { TokenValidator } from "@/routes/middleware/auth";
+import { createAuthMiddleware } from "./auth";
+import type { TokenValidator } from "./auth";
 
 const OK_RESPONSE = new Response("OK", { status: 200 });
 

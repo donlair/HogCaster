@@ -1,5 +1,5 @@
-import { T } from "@/lib/db-schema";
-import { createCompliancePreflight } from "@/modules/compliance-preflight";
+import { T } from "../../lib/db-schema";
+import { createCompliancePreflight } from "./";
 
 function createDbMock(options: {
   broadcastData: unknown;

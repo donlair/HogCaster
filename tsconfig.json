@@ -8,16 +8,14 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
-    "types": ["bun-types", "vitest/globals"],
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["src/*"]
-    }
+    "types": ["node", "vitest/globals"]
   },
   "include": [
     "src",
     "api",
     "__tests__",
+    "e2e",
+    "scripts",
     "vitest.config.ts"
   ]
 }

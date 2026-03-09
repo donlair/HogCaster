@@ -1,10 +1,10 @@
 import { http, HttpResponse } from "msw";
 import { NonRetriableError, RetryAfterError } from "inngest";
-import { F, T } from "@/lib/db-schema";
+import { F, T } from "../../src/lib/db-schema";
 import { server } from "../mocks/server";
-import { orchestrateBroadcastSend, type SendBroadcastDeps } from "@/inngest/functions/send-broadcast";
-import { processBroadcastBatch, handleSendBatchFailure, type SendBatchDeps } from "@/inngest/functions/send-batch";
-import type { PostHogMember } from "@/modules/posthog-client/types";
+import { orchestrateBroadcastSend, type SendBroadcastDeps } from "../../src/inngest/functions/send-broadcast";
+import { processBroadcastBatch, handleSendBatchFailure, type SendBatchDeps } from "../../src/inngest/functions/send-batch";
+import type { PostHogMember } from "../../src/modules/posthog-client/types";
 
 // ---------------------------------------------------------------------------
 // Shared mock store

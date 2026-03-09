@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { json } from "@/lib/http";
-import { T } from "@/lib/db-schema";
-import { parseJsonWithSchema } from "@/lib/validation";
-import { loginSchema, resetPasswordSchema, signupSchema } from "@/routes/schemas";
+import { json } from "../../lib/http";
+import { T } from "../../lib/db-schema";
+import { parseJsonWithSchema } from "../../lib/validation";
+import { loginSchema, resetPasswordSchema, signupSchema } from "../../routes/schemas";
 
 interface AuthHandlersDeps {
   db: SupabaseClient;
@@ -66,13 +66,30 @@ export function createAuthHandlers(deps: AuthHandlersDeps) {
         return json({ error: result.error?.message ?? "Invalid credentials" }, { status: 401 });
       }
 
+      const [posthogResult, resendResult] = await Promise.all([
+        deps.db
+          .from(T.POSTHOG_CONNECTIONS)
+          .select("singleton")
+          .eq("singleton", true)
+          .maybeSingle(),
+        deps.db
+          .from(T.RESEND_CONNECTIONS)
+          .select("singleton")
+          .eq("singleton", true)
+          .maybeSingle(),
+      ]);
+
+      const bothConfigured =
+        Boolean(posthogResult.data) && Boolean(resendResult.data);
+      const redirectTo = bothConfigured ? "/broadcasts" : "/setup";
+
       const headers = new Headers({
         "set-cookie": `sb-access-token=${encodeURIComponent(result.data.session.access_token)}; HttpOnly; Path=/; SameSite=Lax`,
         "content-type": "application/json; charset=utf-8"
       });
 
       return new Response(
-        JSON.stringify({ data: { accessToken: result.data.session.access_token } }),
+        JSON.stringify({ data: { accessToken: result.data.session.access_token, redirectTo } }),
         {
           status: 200,
           headers
@@ -84,12 +101,11 @@ export function createAuthHandlers(deps: AuthHandlersDeps) {
       await deps.authClient.auth.signOut();
 
       const headers = new Headers({
-        "set-cookie": "sb-access-token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"
+        "set-cookie": "sb-access-token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
+        location: "/login",
       });
 
-      headers.set("hx-redirect", "/login");
-
-      return new Response(null, { status: 204, headers });
+      return new Response(null, { status: 302, headers });
     },
 
     resetPassword: async (request: Request): Promise<Response> => {

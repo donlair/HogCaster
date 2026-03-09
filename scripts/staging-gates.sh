@@ -47,18 +47,18 @@ print_summary() {
 }
 
 # Gate 1: Unit & Integration Tests
-run_gate 1 "Unit & Integration Tests" bun run test
+run_gate 1 "Unit & Integration Tests" pnpm test
 
 # Gate 2: E2E Tests (3 consecutive runs)
 run_e2e_3x() {
   for i in 1 2 3; do
     echo "  E2E run ${i}/3..."
-    bun run test:e2e:ci
+    pnpm test:e2e:ci
   done
 }
 run_gate 2 "E2E Tests (3 consecutive runs)" run_e2e_3x
 
 # Gate 3: DB Load Profile
-run_gate 3 "DB Load Profile" env LOAD_DB_CONFIRM=yes bun run test:load:db
+run_gate 3 "DB Load Profile" env LOAD_DB_CONFIRM=yes pnpm test:load:db
 
 print_summary

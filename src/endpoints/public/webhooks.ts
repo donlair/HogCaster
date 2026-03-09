@@ -1,4 +1,4 @@
-import { json } from "@/lib/http";
+import { json } from "../../lib/http";
 
 interface WebhookProcessor {
   process: (rawBody: string, headers: Headers) => Promise<

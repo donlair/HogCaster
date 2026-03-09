@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getEnv } from "../../lib/config";
 import { createEncryptedDbProvider } from "./encrypted-db-provider";
 import type { SecretProvider } from "./types";
 import { createSupabaseVaultProvider } from "./vault-provider";
@@ -12,7 +13,7 @@ export function createSecretProvider(db: SupabaseClient, options?: {
   const preferred = options?.preferred ?? "supabase_vault";
 
   if (preferred === "encrypted_db") {
-    const key = options?.encryptionKeyBase64 ?? process.env.SECRET_ENCRYPTION_KEY;
+    const key = options?.encryptionKeyBase64 ?? getEnv().SECRET_ENCRYPTION_KEY;
     if (!key) {
       throw new Error("SECRET_ENCRYPTION_KEY is required when using encrypted_db provider");
     }

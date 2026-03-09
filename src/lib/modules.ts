@@ -1,14 +1,15 @@
-import { createAuthClient } from "@/lib/auth-client";
-import { createDbClient, createWebhookDbClient } from "@/lib/db";
-import { T } from "@/lib/db-schema";
-import { inngest } from "@/inngest/client";
-import { createBroadcastManager } from "@/modules/broadcast-manager";
-import { createCompliancePreflight } from "@/modules/compliance-preflight";
-import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
-import { createSecretProvider } from "@/modules/secrets";
-import { createSubscriptionManager } from "@/modules/subscription-manager";
-import { createUnsubscribeWorkflow } from "@/modules/unsubscribe-workflow";
-import { createWebhookProcessor } from "@/modules/webhook-processor";
+import { createAuthClient } from "./auth-client";
+import { getEnv } from "./config";
+import { createDbClient, createWebhookDbClient } from "./db";
+import { T } from "./db-schema";
+import { inngest } from "../inngest/client";
+import { createBroadcastManager } from "../modules/broadcast-manager";
+import { createCompliancePreflight } from "../modules/compliance-preflight";
+import { createPostHogClient, type PostHogClient } from "../modules/posthog-client";
+import { createSecretProvider } from "../modules/secrets";
+import { createSubscriptionManager } from "../modules/subscription-manager";
+import { createUnsubscribeWorkflow } from "../modules/unsubscribe-workflow";
+import { createWebhookProcessor } from "../modules/webhook-processor";
 
 export interface AppModules {
   authClient: ReturnType<typeof createAuthClient>;
@@ -147,13 +148,14 @@ export function getModules(): AppModules {
     return cachedModules;
   }
 
+  const env = getEnv();
   const db = createDbClient();
   const webhookDb = createWebhookDbClient() ?? db;
   const authClient = createAuthClient();
-  const preferred = process.env.SECRET_PROVIDER === "encrypted_db" ? "encrypted_db" : "supabase_vault";
+  const preferred = env.SECRET_PROVIDER;
   const secretProvider = createSecretProvider(db, {
     preferred,
-    encryptionKeyBase64: process.env.SECRET_ENCRYPTION_KEY
+    encryptionKeyBase64: env.SECRET_ENCRYPTION_KEY
   });
   const subscriptionManager = createSubscriptionManager(db);
   const webhookSubscriptionManager = createSubscriptionManager(webhookDb);
@@ -162,7 +164,7 @@ export function getModules(): AppModules {
     db: webhookDb,
     subscriptionManager: webhookSubscriptionManager,
     posthogClient,
-    webhookSecret: process.env.RESEND_WEBHOOK_SECRET ?? ""
+    webhookSecret: env.RESEND_WEBHOOK_SECRET ?? ""
   });
   const unsubscribeWorkflow = createUnsubscribeWorkflow({
     db: webhookDb,
@@ -176,7 +178,7 @@ export function getModules(): AppModules {
   const compliancePreflight = createCompliancePreflight({
     db,
     secretProvider,
-    appUrl: process.env.APP_URL
+    appUrl: env.APP_URL
   });
 
   cachedModules = {

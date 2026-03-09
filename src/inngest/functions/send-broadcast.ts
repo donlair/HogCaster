@@ -1,11 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createDbClient } from "@/lib/db";
-import { T } from "@/lib/db-schema";
-import { inngest } from "@/inngest/client";
-import { createPostHogClient, type PostHogClient } from "@/modules/posthog-client";
-import { normalizeEmail, toPostHogCandidate } from "@/modules/posthog-client/person-mappers";
-import { createSecretProvider, type SecretProvider } from "@/modules/secrets";
-import { createSubscriptionManager, type SubscriptionManager } from "@/modules/subscription-manager";
+import { getEnv } from "../../lib/config";
+import { createDbClient } from "../../lib/db";
+import { T } from "../../lib/db-schema";
+import { inngest } from "../client";
+import { createPostHogClient, type PostHogClient } from "../../modules/posthog-client";
+import { normalizeEmail, toPostHogCandidate } from "../../modules/posthog-client/person-mappers";
+import { createSecretProvider, type SecretProvider } from "../../modules/secrets";
+import { createSubscriptionManager, type SubscriptionManager } from "../../modules/subscription-manager";
 
 interface BroadcastRow {
   id: string;
@@ -283,11 +284,10 @@ async function loadPostHogClient(db: SupabaseClient, secretProvider: SecretProvi
 }
 
 function getSecretProvider(db: SupabaseClient): SecretProvider {
-  const preferred =
-    process.env.SECRET_PROVIDER === "encrypted_db" ? "encrypted_db" : "supabase_vault";
+  const env = getEnv();
   return createSecretProvider(db, {
-    preferred,
-    encryptionKeyBase64: process.env.SECRET_ENCRYPTION_KEY
+    preferred: env.SECRET_PROVIDER,
+    encryptionKeyBase64: env.SECRET_ENCRYPTION_KEY
   });
 }
 

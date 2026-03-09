@@ -1,9 +1,9 @@
-import { json } from "@/lib/http";
-import { parseJsonWithSchema } from "@/lib/validation";
-import type { BroadcastManager, BroadcastStatus } from "@/modules/broadcast-manager";
-import type { CompliancePreflight } from "@/modules/compliance-preflight";
-import { renderEmail } from "@/modules/email-renderer";
-import { createBroadcastSchema, updateBroadcastSchema } from "@/routes/schemas";
+import { json } from "../../lib/http";
+import { parseJsonWithSchema } from "../../lib/validation";
+import type { BroadcastManager, BroadcastStatus } from "../../modules/broadcast-manager";
+import type { CompliancePreflight } from "../../modules/compliance-preflight";
+import { renderEmail } from "../../modules/email-renderer";
+import { createBroadcastSchema, updateBroadcastSchema } from "../../routes/schemas";
 
 interface BroadcastHandlersDeps {
   manager: BroadcastManager;

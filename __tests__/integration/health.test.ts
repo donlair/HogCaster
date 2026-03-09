@@ -1,4 +1,4 @@
-import { createAppHandler } from "@/routes";
+import { createAppHandler } from "../../src/routes";
 
 describe("GET /api/health", () => {
   it("returns healthy payload", async () => {

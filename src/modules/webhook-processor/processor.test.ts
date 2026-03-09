@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { T } from "@/lib/db-schema";
-import type { PostHogClient } from "@/modules/posthog-client";
+import { T } from "../../lib/db-schema";
+import type { PostHogClient } from "../posthog-client";
 import { createWebhookProcessor } from "./processor";
 
 function makeSvixSecret(): string {

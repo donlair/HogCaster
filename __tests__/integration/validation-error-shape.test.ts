@@ -1,6 +1,6 @@
-import { createAuthHandlers } from "@/endpoints/public/auth";
-import { createBroadcastHandlers } from "@/endpoints/private/broadcasts";
-import { createAppHandler } from "@/routes";
+import { createAuthHandlers } from "../../src/endpoints/public/auth";
+import { createBroadcastHandlers } from "../../src/endpoints/private/broadcasts";
+import { createAppHandler } from "../../src/routes";
 
 describe("validation and error shape", () => {
   it("returns 422 for invalid auth signup payload", async () => {
@@ -16,7 +16,7 @@ describe("validation and error shape", () => {
       new Request("http://localhost/api/auth/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: "not-an-email", password: "short" })
+        body: JSON.stringify({ email: "not-an-email", password: "__invalid_fixture_password__" })
       })
     );
 

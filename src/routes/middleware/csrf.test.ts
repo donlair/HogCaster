@@ -1,4 +1,4 @@
-import { createCsrfMiddleware } from "@/routes/middleware/csrf";
+import { createCsrfMiddleware } from "./csrf";
 
 const CSRF_SECRET = "test-csrf-secret";
 const next = async () => new Response("OK", { status: 200 });

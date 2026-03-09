@@ -1,11 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { json } from "@/lib/http";
-import { T } from "@/lib/db-schema";
-import { parseJsonWithSchema } from "@/lib/validation";
-import { validatePostHogConnection } from "@/modules/posthog-client/connection-validation";
-import { createResendClient } from "@/modules/resend-client";
-import type { SecretProvider } from "@/modules/secrets";
-import { posthogConnectionSchema, resendConnectionSchema } from "@/routes/schemas";
+import { json } from "../../lib/http";
+import { T } from "../../lib/db-schema";
+import { parseJsonWithSchema } from "../../lib/validation";
+import { validatePostHogConnection } from "../../modules/posthog-client/connection-validation";
+import { createResendClient } from "../../modules/resend-client";
+import type { SecretProvider } from "../../modules/secrets";
+import { posthogConnectionSchema, resendConnectionSchema } from "../../routes/schemas";
 
 interface ConnectionHandlersDeps {
   db: SupabaseClient;

@@ -1,4 +1,4 @@
-import type { ModuleError, Result } from "@/lib/result";
+import type { ModuleError, Result } from "../../lib/result";
 import { createPostHogClient } from "./client";
 import type { PostHogConnectionInput } from "./types";
 
